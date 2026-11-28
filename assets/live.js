@@ -8,9 +8,19 @@
   const dmy = iso => iso.split('-').reverse().join('/'), SID = { 8: 'c', 3: 'sh', 4: 'sot' };
   const j = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
   L.isLive = f => !!f && f.ts * 1000 <= Date.now() && !f.result && f.ts * 1000 + 135 * 60e3 > Date.now();
+  // מסמן בטפסים הימורים שהמשחק שלהם נגמר (לפי f.result, רשמי או מחושב בדפדפן) ועוד לא סומנו על ידי העדכון השעתי. הסימון הרשמי מהשרת מחליף את זה בהמשך
+  L.overlay = () => { const S = ST(); if (!S || !S.slips || !S.day || typeof gradeRec !== 'function' || typeof findFx !== 'function') return false;
+    const sd = (S.slips.days || []).find(x => x.date === S.day.date); if (!sd || !sd.k) return false; const all = [], walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o.legs)) { all.push(o); return; } for (const v of Object.values(o)) walk(v); }; walk(sd.k); let ch = false;
+    for (const X of all) { if (X.res) continue; let pend = false, lose = false;
+      for (const l of X.legs) { if (l.res) { if (l.res === 'lose') lose = true; continue; } const f = l.sport === 'f' ? findFx(l.id) : null, r = f && f.result ? gradeRec(l.key, f) : null; if (r === 'win' || r === 'lose') { l.res = r; l.auto = true; ch = true; if (r === 'lose') lose = true; } else if (r !== 'push') pend = true; }
+      if (lose) { X.res = 'lose'; X.auto = true; ch = true; } else if (!pend && X.legs.length) { X.res = 'win'; X.auto = true; ch = true; } }
+    return ch; };
+  // משחק שהתחיל ועדיין אין לו תוצאה רשמית: או שהוא בלייב, או שהוא נגמר ועוד לא נבדק על ידי העדכון השעתי (הדפדפן בודק מול 365Scores ומציג מיד)
+  L.cand = f => !!f && f.ts * 1000 <= Date.now() && !f.result && f.ts * 1000 + 8 * 3600e3 > Date.now();
   L.refresh = async () => {
     const d = ST() && ST().day; if (!d || L.busy) return false;
-    const fx = (d.fixtures || []).filter(L.isLive); if (!fx.length) { const had = L.map.size > 0; L.map = new Map(); return had; }
+    let chg = L.overlay();
+    const fx = (d.fixtures || []).filter(L.cand); if (!fx.length) { const had = L.map.size > 0; L.map = new Map(); return had || chg; }
     L.busy = true;
     try {
       const data = await j(B + 'games/allscores/?' + Q + '&sports=1&startDate=' + dmy(d.date) + '&endDate=' + dmy(d.date)), games = data.games || [];
@@ -19,12 +29,17 @@
         let g = idx.get(nm(f.home.name) + '|' + nm(f.away.name));
         if (!g) g = games.find(x => Math.abs((Date.parse(x.startTime) / 1000) - f.ts) < 600 && (nm(x.homeCompetitor.name).includes(nm(f.home.name)) || nm(f.home.name).includes(nm(x.homeCompetitor.name))));
         if (!g || g.statusGroup === 2) return;
+        if (g.statusGroup === 4) { if (g.statusText !== 'הסתיים' || g.homeCompetitor.score == null || g.awayCompetitor.score == null) return;   // נגמר: מחשבים תוצאה בדפדפן (בלי פנדלים, דחיות והשהיות)
+          const R = { g: [g.homeCompetitor.score, g.awayCompetitor.score], stats: {}, client: true };
+          if (g.hasStats) { try { const s = await j(B + 'game/stats/?' + Q + '&games=' + g.id), hid = g.homeCompetitor.id; for (const x of (s.statistics || [])) { const k = SID[x.id]; if (!k) continue; const v = parseFloat(x.value); if (!(v >= 0)) continue; (R.stats[k] = R.stats[k] || [null, null])[x.competitorId === hid ? 0 : 1] = v; } } catch (er) { /* בלי סטטיסטיקה */ } }
+          f.result = R; chg = true; return; }
+        if (!L.isLive(f)) return;
         const e = { id: g.id, minute: g.gameTimeDisplay || '', st: g.statusGroup, h: g.homeCompetitor.score, a: g.awayCompetitor.score, c: null, sh: null, sot: null };
         if (g.hasStats) { try { const s = await j(B + 'game/stats/?' + Q + '&games=' + g.id), hid = g.homeCompetitor.id;
           for (const x of (s.statistics || [])) { const k = SID[x.id]; if (!k) continue; const v = parseFloat(x.value); if (!(v >= 0)) continue; (e[k] = e[k] || [null, null])[x.competitorId === hid ? 0 : 1] = v; } } catch (er) { /* בלי סטטיסטיקה */ } }
         out.set(String(f.id), e);
       }));
-      L.map = out; L.at = Date.now(); return true;
+      L.map = out; L.at = Date.now(); if (L.overlay()) chg = true; return true;
     } catch (e) { return false; } finally { L.busy = false; }
   };
   // תיאור "כרגע" להימור לפי המצב במשחק
