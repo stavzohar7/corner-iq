@@ -31,7 +31,9 @@ const runDay = date => {
 };
 const publish = why => { const r = spawnSync(process.execPath, ['scripts/publish-git.mjs'], { cwd: ROOT, encoding: 'utf8', timeout: 3 * 60e3, windowsHide: true }); note('פרסום ל-GitHub (' + why + '): ' + ((r.stdout || '') + (r.stderr || '')).trim().split(String.fromCharCode(10)).pop()); };
 // קודם היום (תוצאות של משחקים שנגמרו) ומפרסמים מיד, כדי שהתוצאות לא יחכו לניתוח של הימים הבאים. אחר כך הימים הבאים, ושוב היום (רענון מהיר) כדי ש-last-run.json ישקף את היום
-runDay(today); publish('תוצאות היום');
+// ימים שעברו עם משחקים שנגמרו ועוד בלי תוצאה (למשל משחקי ערב שנגמרו אחרי העדכון האחרון של אותו יום): מרעננים גם אותם, אחרת הם נשארים "ממתינים" לתמיד
+const pastPending = [1, 2, 3].map(n => ilDate(Date.now() - n * 86400e3)).filter(d => { try { const day = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'days', d + '.json'), 'utf8')); return fs.existsSync(path.join(ROOT, 'data', 'cache', 'inputs-' + d + '.json')) && (day.fixtures || []).some(x => !x.result && x.ts * 1000 < Date.now() - 150 * 60e3); } catch { return false; } });
+runDay(today); for (const d of pastPending) runDay(d); publish('תוצאות היום');
 for (const date of ahead) runDay(date);
 runDay(today);
 try { const { runNotify } = await import('./notify.mjs'); await runNotify({ root: ROOT, today, log: note }); } catch (e) { note('התראות נכשלו: ' + e.message); }
