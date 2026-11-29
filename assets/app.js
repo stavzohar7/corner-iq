@@ -94,7 +94,7 @@ const GUIDE = '<details class="card guide"><summary>❓ איך קוראים את
   '<li><b>טופס:</b> היחס הכולל הוא כפל של כל היחסים בו, ובכל טופס הוא לפחות 3 (אפשר גם יותר מ-5). טופס נתפס רק אם כל ההימורים בו עוברים, ולכן הוא נתפס פחות מהימור בודד.</li>' +
   '<li><b>למה לפעמים נופל:</b> אלה הערכות, לא ודאות. גם הימור שנראה כמעט בטוח נופל מדי פעם, וזה בדיוק מה שהמעקב מראה.</li>' +
   '<li><b>הסימנים:</b> ✅ נתפס · ❌ נפל · ⏳ עדיין לא נגמר · ↩ הוחזר.</li>' +
-  '<li><b>"x מתוך y"</b> = כמה נתפסו מתוך אלה שכבר נגמרו.</li>' +
+  '<li><b>"נתפסו · נפלו · ממתינים"</b> = ספירה מדויקת של כל הטפסים באותו יום. טופס נחשב כנפל ברגע שהימור אחד בו נפל, וכנתפס רק כשכל ההימורים בו עברו.</li>' +
   '<li><b>יחס</b> = כמה משלמים על כל שקל. יחס Bet365 הוא לעיון, תבדוק תמיד את היחס באתר שלך.</li></ul>' +
   '<h5 class="gloss">📖 מילון קצר</h5><ul class="notes">' +
   '<li><b>מעל / מתחת</b> = יהיו יותר או פחות מהמספר (למשל מעל 2.5 שערים = שלושה שערים ומעלה).</li>' +
@@ -225,7 +225,7 @@ function dayChips() {
   if (days.length < 2) return '';
   return '<div class="dayStrip"><div class="chips">' + days.map(d => {
     const st = slipDayStat(d.date), future = d.date > t;
-    const sub = st ? (st.w + st.l ? st.w + ' מתוך ' + (st.w + st.l) + ' טפסים נתפסו' : st.n + ' טפסים · ' + (future ? 'ממתינים' : 'ממתינים לתוצאה')) : (d.picks ? d.picks + ' המלצות' : '');
+    const sub = st ? (st.w + st.l ? st.w + ' נתפסו · ' + st.l + ' נפלו' + (st.n - st.w - st.l ? ' · ' + (st.n - st.w - st.l) + ' ממתינים' : '') + ' (מתוך ' + st.n + ' טפסים)' : st.n + ' טפסים · ' + (future ? 'ממתינים' : 'ממתינים לתוצאה')) : (d.picks ? d.picks + ' המלצות' : '');
     return '<button class="chip dchip' + (d.date === state.day.date ? ' on' : '') + '" data-day="' + d.date + '"><b>' + dayName(d.date) + '</b><small>' + fmtShort(d.date) + '</small>' + (sub ? '<em class="dsub">' + sub + '</em>' : '') + '</button>';
   }).join('') + '</div><span class="muted dayHint">ימים ישנים יותר: בתפריט שבראש העמוד</span></div>';
 }
