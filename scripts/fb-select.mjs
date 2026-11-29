@@ -169,6 +169,7 @@ const spec = { date, strong: {}, second: {}, win: [], fixed: [] }, seen = new Se
 // טפסים חזקים: 3 משחקים. בכל משחק נבחר ההימור החזק ביותר, מכל סוג (תוצאה, שערים, קרנות, בעיטות, צירופים).
 // הימור שני באותו משחק נוסף רק אם הוא גם חזק (רף גבוה יותר), מסוג שונה (לא שני הימורי תוצאה, ולא שני הימורים על אותו מדד), לא סותר את הראשון, ושניהם יחד עדיין סבירים.
 // אם אין הימור שני חזק, המשחק נשאר עם הימור אחד, ובמשחק אחר אפשר שיהיו שניים.
+const CAP_WIN = 4, CAP_LEAGUE = 3, CAP_HIGH = 1;
 const PAIR_MIN = 0.6, PAIR_JOINT_MIN = 0.36;
 const grpOf = c => c.key.split('|')[1], resFam = c => ['dc', '1x2', 'combo'].includes(grpOf(c));
 const famKey = c => resFam(c) ? 'res' : c.stat + '|' + grpOf(c);
@@ -335,6 +336,14 @@ for (const H of [{ min: 8, max: 5, label: 'יחס גבוה · כל משחקי ה
   const avoid = new Set(spec.fixed.filter(x => /^יחס גבוה/.test(x.label)).flatMap(x => x.legs.map(l => String(l.id))));
   globalThis.__BMIN = H.min; globalThis.__CAPS = [2, 3, 99]; let L = []; try { L = bandPick(pool, avoid, H.max, 3); } finally { globalThis.__BMIN = 0; globalThis.__CAPS = null; }
   if (L.length && !seen.has(sigOf(L))) { spec.fixed.push({ label: H.label, legs: L.map(toLeg) }); seen.add(sigOf(L)); markUsed(L); } }
+// פחות טפסים, טובים יותר (29.11): מאזן הטפסים ירד כי בנינו יותר מדי טפסים בינוניים. כל טופס הוא הימור עם יתרון שלילי לבית, ולכן כל טופס מיותר מגדיל את ההפסד.
+// משאירים את הטפסים הסבירים ביותר: עד 4 טפסי שעות, עד 3 טפסי ליגה, וטופס יחס גבוה אחד. החזק, השני, טפסי המפעלים האירופיים והקבועים של שבת נשארים תמיד.
+{ const pj = w => w.legs.reduce((p, l) => p * (l.p > 0 ? l.p : 0.6), 1), top = (L, n) => L.slice().sort((a, b) => pj(b) - pj(a)).slice(0, n), dropped = [];
+  const keepWin = new Set(top(spec.win, CAP_WIN)), keepLg = new Set(top(spec.fixed.filter(x => x.kind === 'league'), CAP_LEAGUE));
+  spec.win.filter(w => !keepWin.has(w)).forEach(w => dropped.push(w)); spec.fixed.filter(x => x.kind === 'league' && !keepLg.has(x)).forEach(w => dropped.push(w));
+  const hi = spec.fixed.filter(x => /^יחס גבוה/.test(x.label)); hi.slice(CAP_HIGH).forEach(w => dropped.push(w));
+  spec.win = spec.win.filter(w => keepWin.has(w)); spec.fixed = spec.fixed.filter(x => !dropped.includes(x));
+  if (dropped.length) console.log('טפסים שהוסרו כדי להשאיר רק את הטובים:', dropped.map(w => w.label).join(' | ')); }
 fs.writeFileSync(path.join(ROOT, 'data', 'cache', `fb-spec-${date}.json`), JSON.stringify(spec, null, 1));
 // יחסי fivebet האמיתיים לכל הימור (לפי משחק ומפתח הימור): האתר מציג רק אותם, בלי יחס משוער
 { const dir = path.join(ROOT, 'data', 'fbodds'), file = path.join(dir, date + '.json'); fs.mkdirSync(dir, { recursive: true });
