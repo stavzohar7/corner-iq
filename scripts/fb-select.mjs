@@ -216,15 +216,24 @@ const effTok = c => { const [st, p2, p3, p4] = c.key.split('|'), opp = s => s ==
 const EV_MIN = -0.06, sideOf = c => c.key.split('|')[2];
 const redundant = (x, y) => (!globalThis.__LOOSE && effTok(x) && effTok(x) === effTok(y)) || (x.stat === 'g' && y.stat === 'g' && (grpOf(x) === 'ah' || grpOf(y) === 'ah')) || x.stat === y.stat && x.stat !== 'g' && sideOf(x) === sideOf(y) || (x.stat === 'g' && y.stat === 'g' && famKey(x) === famKey(y)) || (x.stat === 'g' && grpOf(x) === 'total' && grpOf(y) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && grpOf(y) === 'total' && grpOf(x) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && ['home','away'].includes(grpOf(x)) && grpOf(y) === 'total' && sideOf(x) === sideOf(y));
 // העדפה לפי סוג הימור (הנחיית המשתמש 29.11: פחות קרנות, יותר מנצחת / לא מפסידה / שערים / בעיטות)
-const PREF = c => c.corner ? 0.72 : (['res', 'dc-1x', 'dc-x2', 'dc-12'].includes(c.cat) || c.key.split('|')[1] === '1x2' || c.key.split('|')[1] === 'dc') ? 1.12 : 1;
+// אופי המשחק קובע אילו הימורים מתאימים: פייבוריטית ברורה (מנצחת / לא מפסידה / שערים שלה), משחק שקול (כפולה לצד החזק יותר), משחק פתוח (מעל שערים) או סגור (מתחת). המשקל לא משנה את הסיכוי, רק את העדיפות בבחירה
+const typePref = c => { const ch = c.f.character, mw = ch && ch.mw; if (!mw || c.stat !== 'g') return 1; const [, grp, side] = c.key.split('|'), fav = Math.max(mw.h, mw.a), favHome = mw.h >= mw.a, o25 = ch.o25;
+  if (grp === '1x2') return side === (favHome ? 'home' : 'away') ? (fav >= 0.5 ? 1.25 : 1.05) : 0.6;
+  if (grp === 'dc') { const withFav = side === (favHome ? '1x' : 'x2'); if (side === '12') return fav >= 0.5 && o25 >= 0.55 ? 1.1 : 1; return fav >= 0.45 ? (withFav ? 1.2 : 0.8) : 1; }
+  if ((grp === 'home' || grp === 'away') && side === 'over') return (grp === 'home') === favHome ? (fav >= 0.5 ? 1.12 : 1.04) : 0.9;
+  if (grp === 'total' && o25 != null) return side === 'over' ? (o25 >= 0.62 ? 1.1 : o25 <= 0.45 ? 0.85 : 1) : (o25 <= 0.45 ? 1.1 : o25 >= 0.62 ? 0.85 : 1);
+  if (grp === 'btts' && o25 != null) return side === 'yes' ? (o25 >= 0.62 ? 1.08 : 0.9) : (o25 <= 0.45 ? 1.05 : 0.9);
+  return 1; };
+for (const c of cands) c.rank += 0.1 * Math.log(typePref(c));   // גם סדר ההימורים בתוך משחק לפי אופי המשחק
+const PREF = c => (c.corner ? 0.65 : (['res', 'dc-1x', 'dc-x2', 'dc-12'].includes(c.cat) || c.key.split('|')[1] === '1x2' || c.key.split('|')[1] === 'dc') ? 1.12 : 1) * typePref(c);
 const BAND_MIN = 3, BAND_MAX = 5.3, BAND_MID = 4.4;
 function gameOptions(pool, min) {
   const byGame = new Map();
-  for (const c of pool.filter(c => c.pb >= min && c.pb * c.odds - 1 >= (globalThis.__EVLOW ? -0.2 : EV_MIN))) (byGame.get(gid(c)) || byGame.set(gid(c), []).get(gid(c))).push(c);
+  for (const c of pool.filter(c => c.pb >= (c.key.split('|')[1] === '1x2' ? min - 0.06 : min) && c.pb * c.odds - 1 >= (globalThis.__EVLOW ? -0.2 : EV_MIN))) (byGame.get(gid(c)) || byGame.set(gid(c), []).get(gid(c))).push(c);
   const res = [];
   for (const L of byGame.values()) {
     L.sort((x, y) => y.rank - x.rank);
-    const ch = []; const single = L.find(c => c.odds >= 1.4);
+    const ch = []; const single = L.find(c => c.odds >= (['1x2', 'dc', 'combo'].includes(c.key.split('|')[1]) ? 1.3 : 1.4));   // מנצחת / לא מפסידה / צירוף: הימור בודד מ-1.3 (הפייבוריטיות מתומחרות נמוך)
     if (single) ch.push({ sc: single.pb, pj: single.pb, legs: [single], o: single.odds });
     let pair = null;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const x = L[i], y = L[j];
@@ -327,7 +336,7 @@ fs.writeFileSync(path.join(ROOT, 'data', 'cache', `fb-spec-${date}.json`), JSON.
   for (const [id, O] of Object.entries(fbAll)) old[id] = { ...(old[id] || {}), ...O };
   let oldRecs = []; try { oldRecs = readJson(file).recs || []; } catch (e) {}
   const startedIds = new Set(matched.filter(m => m.f.ts * 1000 <= Date.now()).map(m => String(m.f.id))), freshIds = new Set(cands.map(gid));
-  const seenR = new Set(), pool0 = cands.filter(c => c.pb >= 0.6 && c.odds >= 1.4 && c.pb * c.odds - 1 >= EV_MIN).sort((x, y) => y.rank - x.rank).filter(c => { const k = gid(c) + '|' + c.key; if (seenR.has(k)) return false; seenR.add(k); return true; });
+  const seenR = new Set(), pool0 = cands.filter(c => c.pb >= (c.key.split('|')[1] === '1x2' ? 0.52 : 0.6) && (c.odds >= 1.4 || (c.odds >= 1.25 && ['1x2', 'dc', 'combo'].includes(c.key.split('|')[1]))) && c.pb * c.odds - 1 >= EV_MIN).sort((x, y) => y.rank - x.rank).filter(c => { const k = gid(c) + '|' + c.key; if (seenR.has(k)) return false; seenR.add(k); return true; });
   // המלצות מאוזנות: קודם כל הסוגים שאינם קרנות (עד 2 למשחק), ואז קרנות: לכל היותר אחת למשחק, ולא יותר מכ-30% מהרשימה
   const perG = {}, perGC = {}, nonC = [], cor = [];
   for (const c of pool0) { const g = gid(c); if (!c.corner) { if ((perG[g] || 0) >= 2) continue; perG[g] = (perG[g] || 0) + 1; nonC.push(c); } }
