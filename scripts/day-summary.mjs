@@ -27,8 +27,10 @@ const out = [], betlog = [];
 const resOf = r => r && String(r).includes('win') ? 'w' : r && String(r).includes('lose') ? 'l' : r ? 'p' : null;
 for (const date of dates) {
   const sd = slips.days.find(x => x.date === date), k = sd && sd.k || {};
-  const fS = [k.strong && k.strong.f, k.second && k.second.f, ...(k.win || []), ...(k.lg || [])].filter(S => S && S.legs && S.legs.length);
-  const bS = ['n', 'e'].flatMap(sp => [k.strong && k.strong[sp], k.second && k.second[sp]]).filter(S => S && S.legs && S.legs.length);
+  const isF = S => S && S.legs && S.legs.length && S.legs.every(l => l.sport === 'f'), isB = S => S && S.legs && S.legs.length && S.legs.every(l => l.sport === 'n' || l.sport === 'e');
+  const fS = [k.strong && k.strong.f, k.second && k.second.f, ...(k.win || []), ...(k.lg || [])].filter(isF);
+  const bxS = (k.lg || []).concat(k.win || []).filter(isB);   // טפסי כדורסל שנשמרו ברשימת הקבועים (יחס גבוה)
+  const bS = [...['n', 'e'].flatMap(sp => [k.strong && k.strong[sp], k.second && k.second[sp]]), ...bxS].filter(S => S && S.legs && S.legs.length);
   // הימורים בודדים בכדורגל שלא נכנסו לאף טופס באותו יום
   const inSlip = new Set(fS.flatMap(S => S.legs.map(l => String(l.id) + '|' + l.key))), inSlipLbl = new Set(fS.flatMap(S => S.legs.map(l => String(l.id) + '|' + clean(l.label))));
   const sg = { n: 0, w: 0, l: 0, p: 0, pend: 0, src: null };
@@ -45,13 +47,14 @@ for (const date of dates) {
   { const seen = new Set(), lgOf = id => { const f = day && (day.fixtures || []).find(x => String(x.id) === String(id)); return f ? f.lg : null; };
     for (const S of fS) for (const l of S.legs) { const k = l.id + '|' + l.key; if (seen.has(k)) continue; seen.add(k); betlog.push({ d: date, sp: 'f', lg: l.lg || lgOf(l.id), k: l.key, o: l.odds, r: resOf(l.res), s: 1, g: clean(l.game) }); }
     if (fb && fb.recs && day) for (const r of fb.recs) { if (r.odds < 1.4 || (r.sc || 6) < 7) continue; const k = r.id + '|' + r.key; if (seen.has(k)) continue; const f = (day.fixtures || []).find(x => String(x.id) === String(r.id)); if (!f) continue; seen.add(k); betlog.push({ d: date, sp: 'f', lg: f.lg, k: r.key, o: r.odds, r: f.result ? resOf(gradeRec(r.key, f.result)) : null, s: 0, g: clean(f.home.name) + ' – ' + clean(f.away.name) }); }
-    const seenB = new Set(); for (const sp of ['n', 'e']) for (const S of [k.strong && k.strong[sp], k.second && k.second[sp]]) if (S && S.legs) for (const l of S.legs) { const kk = l.id + '|' + l.key; if (seenB.has(kk)) continue; seenB.add(kk); betlog.push({ d: date, sp, lg: sp === 'n' ? 103 : 569, k: l.key, o: l.odds, r: resOf(l.res), s: 1, g: clean(l.game) }); } }
+    const seenB = new Set(); for (const S of bS) if (S && S.legs) for (const l of S.legs) { const kk = l.id + '|' + l.key; if (seenB.has(kk)) continue; seenB.add(kk); betlog.push({ d: date, sp: l.sport, lg: l.sport === 'n' ? 103 : 569, k: l.key, o: l.odds, r: resOf(l.res), s: 1, g: clean(l.game) }); } }
   if (!fS.length && !bS.length && !sg.n) continue;
   const list = [];
   const addS = (S, sp, kind) => { if (S && S.legs && S.legs.length) list.push({ sp, kind, label: S.label || '', t: S.total, r: S.res === 'win' ? 'w' : S.res === 'lose' ? 'l' : S.res ? 'p' : null, m: Math.round(money(S)), n: S.legs.length }); };
   addS(k.strong && k.strong.f, 'f', 'strong'); addS(k.second && k.second.f, 'f', 'second');
-  for (const w of k.win || []) addS(w, 'f', 'hours'); for (const w of k.lg || []) addS(w, 'f', w.kind === 'league' ? 'league' : 'fixed');
+  for (const w of (k.win || []).filter(isF)) addS(w, 'f', 'hours'); for (const w of (k.lg || []).filter(isF)) addS(w, 'f', w.kind === 'league' ? 'league' : 'fixed');
   for (const sp of ['n', 'e']) { addS(k.strong && k.strong[sp], 'b', 'strong'); addS(k.second && k.second[sp], 'b', 'second'); }
+  for (const w of bxS) addS(w, 'b', 'fixed');
   out.push({ date, f: { slips: slipStats(fS), singles: sg }, b: { slips: slipStats(bS) }, list });
 }
 fs.writeFileSync(path.join(ROOT, 'data', 'betlog.json'), JSON.stringify({ updated: new Date().toISOString(), bets: betlog }));
