@@ -346,7 +346,7 @@ function bindSiteOdds(root) {
   root.querySelectorAll('.slipCard').forEach(c => { recalcSite(c); });
   root.querySelectorAll('.siteOdds').forEach(i => { i.oninput = () => { store.set('ciq-so-' + i.dataset.k, i.value); recalcSite(i.closest('.slipCard')); }; });
 }
-async function loadSlips() { if (!state.slips) { try { state.slips = await getJson('data/slips.json'); } catch (e) { state.slips = { days: [] }; } } return state.slips; }
+async function loadSlips() { if (!state.slips) { try { state.slips = await getJson('data/slips.json'); } catch (e) { state.slips = { days: [] }; } } if (!state.betlog) { try { state.betlog = await getJson('data/betlog.json'); } catch (e) { state.betlog = { bets: [] }; } } return state.slips; }
 const SLIP_LV = [['strong', 'הטופס החזק', ''], ['second', 'הטופס השני', 'slip2']], SLIP_SP = [['f', '⚽ כדורגל'], ['n', '🏀 NBA'], ['e', '🏀 יורוליג']];
 const slipAt = (s, lv, sp) => (s.k[lv] && s.k[lv][sp]) || { legs: [] };
 function slipShareText(d, S, title) {
@@ -539,7 +539,7 @@ function singleRow(f, m, i, noLg) {
 function renderToday() {
   const el = $('#view-today'), d = state.day;
   const isLatest = state.day.date === state.index.days[0].date, sunday = isLatest && new Date(ilToday() + 'T00:00:00Z').getUTCDay() === 0;
-  el.innerHTML = '<h2>🏆 ' + dayName(state.day.date) + ' <span class="muted h2d">' + fmtDay(state.day.date) + '</span></h2>' + dayChips() + nightBanner() + heroPick() + '<div id="todayBody"><div class="empty">טוען...</div></div>' + daySummary(state.day.date) + recapHtml(state.day.date) + (sunday ? weekHtml(addDays(weekStartOf(ilToday()), -7), true) : '') + GUIDE;
+  el.innerHTML = '<h2>🏆 ' + dayName(state.day.date) + ' <span class="muted h2d">' + fmtDay(state.day.date) + '</span></h2>' + dayChips() + nightBanner() + sundayBanner() + heroPick() + '<div id="todayBody"><div class="empty">טוען...</div></div>' + daySummary(state.day.date) + recapHtml(state.day.date) + (sunday ? weekHtml(addDays(weekStartOf(ilToday()), -7), true) : '') + GUIDE;
   bindDayChips(); fillToday(d.date);
 }
 function keyMatchesHtml(d) {
@@ -1075,37 +1075,94 @@ function slipsOfWeek(ws) {
   }
   return out;
 }
-function weekHtml(ws, compact) {
-  const ALL = ws === 'all', end = ALL ? '9999-12-31' : addDays(ws, 6), inW = d => ALL || (d >= ws && d <= end), isW = r => r && r.includes('win'), isL = r => r && r.includes('lose');
-  const F = (state.index.picksLog || []).filter(e => inW(e.d) && (isW(e.res) || isL(e.res)));
-  const B = ((bb.idx && bb.idx.picksLog) || []).filter(e => inW(e.d) && (e.res === 'win' || e.res === 'lose'));
-  const fw = F.filter(e => isW(e.res)).length, bw = B.filter(e => e.res === 'win').length;
-  const SL = slipsOfWeek(ws), done = SL.filter(x => x.S.res), sw = done.filter(x => x.S.res === 'win').length;
-  const strongDone = SL.filter(x => x.lv === 'strong' && x.S.res), strongW = strongDone.filter(x => x.S.res === 'win').length;
-  const legs = SL.flatMap(x => x.S.legs).filter(l => l.res && l.res !== 'push'), legW = legs.filter(l => l.res === 'win').length;
-  const money = done.reduce((t, x) => t + slipMoney(x.S), 0), of = (w, n) => n ? w + ' מתוך ' + n : '—';
-  const kpi = (v, t, cls) => '<div class="kpi"><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b><span>' + t + '</span></div>';
-  let html = '<div class="card wkCard"><h4>' + (ALL ? '📅 סיכום כולל · ' : '📅 סיכום שבועי · ') + wkLabel(ws) + (ws === weekStartOf(ilToday()) ? ' <span class="muted">(השבוע, עד עכשיו)</span>' : '') + '</h4>' +
-    '<div class="kpis">' + kpi(of(fw, F.length), '⚽ המלצות כדורגל שנתפסו') + kpi(of(bw, B.length), '🏀 המלצות כדורסל שנתפסו') + kpi(of(strongW, strongDone.length), '📋 טפסים חזקים שנתפסו') + kpi(of(sw, done.length), '📋 כל הטפסים שנתפסו') + kpi(of(legW, legs.length), '🎯 רגליים בטפסים שעברו') + kpi(done.length ? fmtMoney(money) : '—', '💰 מאזן טפסים (100 ₪ לטופס)', done.length ? moneyCls(money) : '') + '</div>';
-  if (F.length + B.length + done.length) html += '<p class="wkNote">' + (F.length + B.length ? 'הימורים בודדים עברו ' + (fw + bw) + ' מתוך ' + (F.length + B.length) + '. ' : '') + (legs.length ? 'רגליים בתוך טפסים עברו ' + legW + ' מתוך ' + legs.length + ', אבל טופס נתפס רק כששלוש הרגליים עוברות יחד, ולכן הטפסים נתפסו ' + of(sw, done.length) + '. ' : '') + 'זה לא טעות בחישוב: ככל שיש יותר רגליים בטופס, כך קשה יותר לתפוס אותו.</p>';
-  else html += '<p class="muted">עוד אין תוצאות שנגמרו בשבוע הזה.</p>';
-  if (compact) return html + '<p style="margin:8px 0 0"><button class="linkBtn" onclick="state.trSub=\'week\';state.wk=\'' + ws + '\';goTab(\'track\')">לפרטים המלאים (לפי ליגה וטפסים) ←</button></p></div>';
-  const tbl = (title, head, rows) => rows.length ? '<h4 class="secSub">' + title + '</h4><div class="tblWrap"><table><thead><tr><th>' + head + '</th><th class="num">נתפסו</th><th class="num">מתוך</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '';
-  const grp = (L, keyFn, nameFn, winFn) => { const o = {}; L.forEach(e => { const k = keyFn(e), b = o[k] ||= { w: 0, n: 0 }; b.n++; if (winFn(e)) b.w++; }); return Object.entries(o).sort((a, b) => b[1].n - a[1].n).map(([k, b]) => '<tr><td>' + nameFn(k) + '</td><td class="num"><b>' + b.w + '</b></td><td class="num">' + b.n + '</td></tr>'); };
-  html += tbl('⚽ כדורגל לפי ליגה', 'ליגה', grp(F, e => e.lg, k => esc(leagueOf(Number(k)).he), e => isW(e.res)));
-  html += tbl('🏀 כדורסל לפי ליגה', 'ליגה', grp(B, e => e.comp, k => esc(bbComp(Number(k))), e => e.res === 'win'));
-  if (done.length) {
-    const g2 = {}; done.forEach(x => { const b = g2[x.name] ||= { n: 0, w: 0, legs: 0, lw: 0, m: 0 }; b.n++; if (x.S.res === 'win') b.w++; b.m += slipMoney(x.S); x.S.legs.filter(l => l.res && l.res !== 'push').forEach(l => { b.legs++; if (l.res === 'win') b.lw++; }); });
-    html += '<h4 class="secSub">📋 הטפסים לפי סוג</h4><div class="tblWrap"><table><thead><tr><th>טופס</th><th class="num">נתפסו</th><th class="num">מתוך</th><th class="num">רגליים שעברו</th><th class="num">מאזן</th></tr></thead><tbody>' + Object.entries(g2).map(([k, b]) => '<tr><td>' + k + '</td><td class="num"><b>' + b.w + '</b></td><td class="num">' + b.n + '</td><td class="num">' + b.lw + ' מתוך ' + b.legs + '</td><td class="num"><b class="' + moneyCls(b.m) + '">' + fmtMoney(b.m) + '</b></td></tr>').join('') + '</tbody></table></div>';
-    html += '<h4 class="secSub">📋 כל הטפסים</h4><div class="tblWrap"><table><thead><tr><th>יום</th><th>טופס</th><th>ההימורים</th><th class="num">יחס</th><th class="num">מצב</th></tr></thead><tbody>' + SL.sort((a, b) => b.d.localeCompare(a.d)).map(x => '<tr><td>' + fmtShort(x.d) + '</td><td>' + x.name + '</td><td>' + x.S.legs.map(l => (l.res === 'win' ? '✅ ' : l.res === 'lose' ? '❌ ' : l.res === 'push' ? '↩ ' : '⏳ ') + esc(l.label)).join('<br>') + '</td><td class="num">' + x.S.total.toFixed(2) + '</td><td class="num">' + (x.S.res === 'win' ? 'נתפס ✅' : x.S.res === 'lose' ? 'נפל ❌' : '⏳') + '</td></tr>').join('') + '</tbody></table></div>';
+// ---- סיכום שבועי מדויק: כל המספרים נספרים מהרשומות עצמן (data/betlog.json לכל הימור, data/slips.json לטפסים). הימור = משחק + סוג + קו, נספר פעם אחת גם אם הופיע בכמה טפסים.
+const wkNameOf = (sp, lg) => sp === 'f' ? leagueOf(Number(lg)).he : bbComp(Number(lg));
+function wkFamily(sp, k) {
+  const p = String(k).split('|');
+  if (sp === 'f') {
+    const [st, g, s] = p, over = s === 'over' ? ' "מעל"' : s === 'under' ? ' "מתחת"' : '';
+    if (g === '1x2') return st === 'c' ? '🚩 יותר קרנות לקבוצה' : '🏆 מנצחת';
+    if (g === 'dc') return '🛡 לא מפסידה / בלי תיקו';
+    if (g === 'combo') return '🔗 צירוף תוצאה ושערים';
+    if (g === 'btts') return '⚽ שתיהן כובשות';
+    if (st === 'g') return g === 'ah' ? '⚽ הנדיקאפ שערים' : g === 'total' ? '⚽ סך שערים' + over : '⚽ שערי קבוצה' + over;
+    if (st === 'c1') return '⏱ קרנות במחצית ראשונה';
+    if (st === 'c') return g === 'ah' ? '🚩 הנדיקאפ קרנות' : g === 'total' ? '🚩 סך קרנות' + over : '🚩 קרנות של קבוצה' + over;
+    if (st === 'sh') return '🎯 בעיטות' + (g === 'total' ? '' : ' של קבוצה') + over;
+    if (st === 'sot') return '🥅 בעיטות למסגרת' + (g === 'total' ? '' : ' של קבוצה') + over;
+    return st;
   }
+  const [a, b] = p;
+  if (a === 'total') return '🏀 סך נקודות' + (b === 'under' ? ' "מתחת"' : ' "מעל"');
+  if (a === 'th' || a === 'ta') return '🏀 נקודות של קבוצה' + (b === 'under' ? ' "מתחת"' : ' "מעל"');
+  if (a === 'spread') return '🏀 הנדיקאפ';
+  if (a === 'ml') return '🏀 מנצחת';
+  if (a === 'pst') return '🏀 הימורי שחקן';
+  return '🏀 אחר';
+}
+function wkSlipType(lv, S) {
+  if (lv === 'strong') return S.label ? '📌 מפעל אירופי' : '⭐ הטופס החזק';
+  if (lv === 'second') return S.label ? '📌 מפעל אירופי' : '⭐ הטופס השני';
+  if (lv === 'win') return '⏱ לפי שעות';
+  if (S.kind === 'league') return '🏟 לפי ליגה';
+  return /^יחס גבוה/.test(S.label || '') ? '🚀 יחס גבוה' : '📌 קבועים';
+}
+function weekHtml(ws, compact) {
+  const ALL = ws === 'all', end = ALL ? '9999-12-31' : addDays(ws, 6), start = ALL ? '0000-00-00' : ws, inW = d => d >= start && d <= end;
+  const BL = ((state.betlog && state.betlog.bets) || []).filter(x => inW(x.d)), res = x => x.r === 'w' ? 'w' : x.r === 'l' ? 'l' : x.r === 'p' ? 'p' : 'o';
+  const cnt = L => ({ w: L.filter(x => res(x) === 'w').length, l: L.filter(x => res(x) === 'l').length, p: L.filter(x => res(x) === 'p').length, o: L.filter(x => res(x) === 'o').length, n: L.length });
+  const T = cnt(BL), TS = cnt(BL.filter(x => x.s === 1)), TI = cnt(BL.filter(x => x.s !== 1));
+  const SL = slipsOfWeek(ws).map(x => ({ ...x, type: wkSlipType(x.lv, x.S) })), sCnt = L => ({ n: L.length, w: L.filter(x => x.S.res === 'win').length, l: L.filter(x => x.S.res === 'lose').length, o: L.filter(x => !x.S.res).length }), SC = sCnt(SL);
+  const kpi = (v, t, cls) => '<div class="kpi"><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b><span>' + t + '</span></div>';
+  const fin = c => c.w + c.l, of = c => fin(c) ? c.w + ' מתוך ' + fin(c) : '—';
+  let html = '<div class="card wkCard"><h4>' + (ALL ? '📅 סיכום כולל · ' : '📅 סיכום שבועי · ') + wkLabel(ws) + (ws === weekStartOf(ilToday()) ? ' <span class="muted">(השבוע, עד עכשיו)</span>' : '') + '</h4>';
+  if (!BL.length && !SL.length) return html + '<p class="muted">אין עדיין נתונים לשבוע הזה.</p></div>';
+  html += '<div class="kpis">' + kpi(of(T), 'הימורים שנתפסו (מתוך אלה שנגמרו)', 'pos') + kpi(of({ w: SC.w, l: SC.l }), 'טפסים שנתפסו (מתוך אלה שנגמרו)') + kpi(SC.n, 'טפסים בשבוע') + kpi(T.n, 'הימורים בשבוע (כל הימור נספר פעם אחת)') + '</div>';
+  html += '<p class="wkNote">הימורים: <b>' + T.w + '</b> נתפסו, <b>' + T.l + '</b> נפלו' + (T.p ? ', ' + T.p + ' הוחזרו' : '') + (T.o ? ', ' + T.o + ' עוד ממתינים' : '') + '. מתוכם ' + TS.n + ' הימורים בתוך טפסים (' + TS.w + ' נתפסו, ' + TS.l + ' נפלו) ו-' + TI.n + ' המלצות בודדות (' + TI.w + ' נתפסו, ' + TI.l + ' נפלו).<br>טפסים: <b>' + SC.w + '</b> נתפסו, <b>' + SC.l + '</b> נפלו, ' + SC.o + ' ממתינים, מתוך ' + SC.n + '. טופס נתפס רק כשכל ההימורים בו עוברים, ולכן נתפסים פחות טפסים מהימורים.</p>';
+  const grp = (L, fn) => { const o = {}; L.forEach(x => { const k = fn(x); (o[k] ||= []).push(x); }); return Object.entries(o).map(([k, v]) => ({ k, c: cnt(v) })).filter(r => r.c.n); };
+  const rate = r => fin(r.c) ? r.c.w / fin(r.c) : -1;
+  const bar = c => fin(c) ? '<span class="wkBar"><i style="width:' + Math.round(100 * c.w / fin(c)) + '%"></i></span>' : '';
+  const row = (name, c) => '<tr><td>' + name + '</td><td class="num"><b>' + c.w + '</b></td><td class="num">' + c.l + '</td><td class="num">' + (c.o + c.p ? c.o + (c.p ? ' (+' + c.p + ' הוחזרו)' : '') : '0') + '</td><td class="num">' + fin(c) + '</td><td>' + bar(c) + '</td></tr>';
+  const head = h => '<thead><tr><th>' + h + '</th><th class="num">נתפסו</th><th class="num">נפלו</th><th class="num">ממתינים</th><th class="num">נגמרו</th><th></th></tr></thead>';
+  const table = (title, h, rows, note) => rows.length ? '<h4 class="secSub">' + title + '</h4>' + (note ? '<p class="muted">' + note + '</p>' : '') + '<div class="tblWrap"><table>' + head(h) + '<tbody>' + rows.join('') + '</tbody></table></div>' : '';
+  const best = (rows, minN) => rows.filter(r => fin(r.c) >= minN).sort((a, b) => rate(b) - rate(a) || b.c.w - a.c.w)[0], most = rows => rows.slice().sort((a, b) => b.c.w - a.c.w)[0], worst = (rows, minN) => rows.filter(r => fin(r.c) >= minN).sort((a, b) => rate(a) - rate(b) || b.c.l - a.c.l)[0];
+  const byLg = grp(BL, x => (x.sp === 'f' ? '⚽ ' : '🏀 ') + wkNameOf(x.sp, x.lg)), byFam = grp(BL, x => wkFamily(x.sp, x.k)), byKind = grp(BL.filter(x => x.sp === 'f'), x => x.k.split('|').slice(0, 3).join('|'));
+  const bl = best(byLg, 8), ml = most(byLg), bf = best(byFam, 8), mf = most(byFam), wl = worst(byLg, 8), wf = worst(byFam, 8);
+  const hl = [];
+  if (bl) hl.push('🥇 הליגה הכי טובה (לפחות 8 הימורים שנגמרו): <b>' + esc(bl.k) + '</b>, ' + bl.c.w + ' מתוך ' + fin(bl.c));
+  if (ml) hl.push('✅ הכי הרבה הימורים נתפסו בליגה: <b>' + esc(ml.k) + '</b>, ' + ml.c.w + ' (מתוך ' + fin(ml.c) + ' שנגמרו)');
+  if (bf) hl.push('🥇 סוג ההימור הכי טוב (לפחות 8 שנגמרו): <b>' + esc(bf.k) + '</b>, ' + bf.c.w + ' מתוך ' + fin(bf.c));
+  if (mf) hl.push('✅ הכי הרבה נתפסו מסוג: <b>' + esc(mf.k) + '</b>, ' + mf.c.w + ' (מתוך ' + fin(mf.c) + ' שנגמרו)');
+  if (wl && wl !== bl) hl.push('⚠️ הליגה הכי חלשה: <b>' + esc(wl.k) + '</b>, ' + wl.c.w + ' מתוך ' + fin(wl.c));
+  if (wf && wf !== bf) hl.push('⚠️ הסוג הכי חלש: <b>' + esc(wf.k) + '</b>, ' + wf.c.w + ' מתוך ' + fin(wf.c));
+  if (hl.length) html += '<div class="wkHl">' + hl.map(x => '<div>' + x + '</div>').join('') + '</div>';
+  const sortR = rows => rows.sort((a, b) => b.c.w - a.c.w || rate(b) - rate(a));
+  html += table('🏟 לפי ליגה', 'ליגה', sortR(byLg).map(r => row(esc(r.k), r.c)), 'מסודר לפי מספר ההימורים שנתפסו.');
+  html += table('🎯 לפי סוג הימור', 'סוג', sortR(byFam).map(r => row(esc(r.k), r.c)));
+  const dir = grp(BL, x => { const s = String(x.k).split('|'), side = x.sp === 'f' ? s[2] : s[1]; return side === 'over' ? '⬆️ "מעל"' : side === 'under' ? '⬇️ "מתחת"' : '🔹 תוצאה / הנדיקאפ / כפולה'; });
+  html += table('⬆️⬇️ כיוון ההימור', 'כיוון', sortR(dir).map(r => row(r.k, r.c)));
+  const kinds = sortR(byKind.filter(r => fin(r.c) >= 4));
+  if (kinds.length) html += table('🔬 סוגים מפורטים בכדורגל (לפחות 4 שנגמרו)', 'סוג', kinds.map(r => row('<code>' + esc(r.k) + '</code>', r.c)));
+  const byType = {}; SL.forEach(x => (byType[x.type] ||= []).push(x));
+  html += '<h4 class="secSub">📋 הטפסים לפי סוג</h4><div class="tblWrap"><table><thead><tr><th>סוג טופס</th><th class="num">נתפסו</th><th class="num">נפלו</th><th class="num">ממתינים</th><th class="num">סה"כ</th></tr></thead><tbody>' + Object.entries(byType).map(([k, L]) => { const c = sCnt(L); return '<tr><td>' + k + '</td><td class="num"><b>' + c.w + '</b></td><td class="num">' + c.l + '</td><td class="num">' + c.o + '</td><td class="num">' + c.n + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  const days = [...new Set([...SL.map(x => x.d), ...BL.map(x => x.d)])].sort();
+  html += '<h4 class="secSub">📆 לפי יום</h4><div class="tblWrap"><table><thead><tr><th>יום</th><th class="num">טפסים שנתפסו</th><th class="num">טפסים שנפלו</th><th class="num">ממתינים</th><th class="num">הימורים שנתפסו</th><th class="num">הימורים שנפלו</th></tr></thead><tbody>' + days.map(d => { const c = sCnt(SL.filter(x => x.d === d)), b = cnt(BL.filter(x => x.d === d)); return '<tr><td>' + dayName(d) + ' ' + fmtShort(d) + '</td><td class="num"><b>' + c.w + '</b></td><td class="num">' + c.l + '</td><td class="num">' + c.o + '</td><td class="num"><b>' + b.w + '</b></td><td class="num">' + b.l + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  const won = SL.filter(x => x.S.res === 'win').sort((a, b) => b.S.total - a.S.total);
+  if (won.length) html += '<h4 class="secSub">🏆 הטפסים שנתפסו</h4><div class="tblWrap"><table><thead><tr><th>יום</th><th>טופס</th><th>ההימורים</th><th class="num">יחס</th></tr></thead><tbody>' + won.map(x => '<tr><td>' + fmtShort(x.d) + '</td><td>' + esc(x.type) + (x.S.label ? ' · ' + esc(x.S.label) : '') + '</td><td>' + x.S.legs.map(l => '✅ ' + esc(l.label)).join('<br>') + '</td><td class="num">' + x.S.total.toFixed(2) + '</td></tr>').join('') + '</tbody></table></div>';
   return html + '</div>';
+}
+// ביום ראשון: כרטיס שמזמין לסיכום של השבוע שנגמר (ראשון עד שבת), עם הספירה המדויקת
+function sundayBanner() {
+  const t = ilToday(); if (new Date(t + 'T12:00:00').getDay() !== 0 || !state.betlog) return '';
+  const ws = addDays(weekStartOf(t), -7), we = addDays(ws, 6), B = state.betlog.bets.filter(x => x.d >= ws && x.d <= we), w = B.filter(x => x.r === 'w').length, l = B.filter(x => x.r === 'l').length;
+  const SL = slipsOfWeek(ws), sw = SL.filter(x => x.S.res === 'win').length, sl = SL.filter(x => x.S.res === 'lose').length; if (!B.length && !SL.length) return '';
+  return '<div class="card sunBanner"><b>📅 סיכום השבוע שנגמר (' + wkLabel(ws) + ')</b><div class="muted">הימורים: ' + w + ' נתפסו, ' + l + ' נפלו · טפסים: ' + sw + ' נתפסו, ' + sl + ' נפלו</div><button class="btn" onclick="state.trSub=\'week\';state.wk=\'' + ws + '\';goTab(\'track\')">לסיכום המלא: ליגות, סוגי הימורים וטפסים ←</button></div>';
 }
 const trTab = () => state.trSub || 'slips', hid = k => trTab() === k ? '' : ' hidden';
 const trNav = () => subNav([['slips', '💰 הטפסים שלי'], ['singles', '🎯 המלצות בודדות'], ['learn', '🧠 מה למדנו'], ['days', '📆 לפי יום'], ['analysis', '📈 מה אנחנו תופסים'], ['week', '📅 סיכום שבועי'], ['recs', '🏟 לפי ליגה'], ['list', '🗂 כל ההמלצות']], trTab(), 'trsub');
 function weekPanel() {
   const wl = weekList(); if (!wl.length) return '<div class="empty">עוד אין נתונים לסיכום.</div>';
-  const cur = state.wk === 'all' || (state.wk && wl.includes(state.wk)) ? state.wk : wl[0];
+  const sundayPrev = new Date(ilToday() + 'T12:00:00').getDay() === 0 ? addDays(weekStartOf(ilToday()), -7) : null, cur = state.wk === 'all' || (state.wk && wl.includes(state.wk)) ? state.wk : (sundayPrev && wl.includes(sundayPrev) ? sundayPrev : wl[0]);
   return '<div class="chips" style="margin-bottom:10px">' + ['all', ...wl].map(w => '<button class="chip' + (w === cur ? ' on' : '') + '" data-wk="' + w + '">' + wkLabel(w) + '</button>').join('') + '</div>' + weekHtml(cur, false);
 }
 // ---- סטטיסטיקה לפי ליגה: בטופס החזק / בטפסים אחרים / בהמלצות בודדות שלא נכנסו לטופס ----

@@ -576,3 +576,8 @@ h2 { font-size: 21px; } h3.secTitle { font-size: 17px; margin: 18px 0 8px; }
 .toTop { position: fixed; inset-inline-start: 14px; bottom: 84px; z-index: 20; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 20px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .toTop[hidden] { display: none; }
 @media (min-width: 761px) { .toTop { bottom: 24px; } }
+
+/* סיכום שבועי */
+.wkBar { display: inline-block; width: 90px; height: 8px; background: var(--card-2, #2a3a3a); border-radius: 4px; overflow: hidden; vertical-align: middle; } .wkBar i { display: block; height: 100%; background: #2ec27e; }
+.wkHl { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: rgba(46, 194, 126, .08); border: 1px solid rgba(46, 194, 126, .25); line-height: 1.9; font-size: 14px; }
+.sunBanner { border-color: rgba(46, 194, 126, .5); } .sunBanner .btn { margin-top: 8px; }
