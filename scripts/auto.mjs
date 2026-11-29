@@ -38,6 +38,7 @@ try { const { runReports } = await import('./report.mjs'); runReports([today], {
 publish('תוצאות היום');
 for (const date of ahead) runDay(date);
 runDay(today);
+try { const { fetchStories } = await import('./matchstories.mjs'); await fetchStories({ limit: 300, log: note }); } catch (e) { note('סיפורי משחק נכשלו: ' + e.message); }   // משחקים חדשים שנגמרו: שערים לפי דקה, כרטיסים, חילופים
 try { const { runReports } = await import('./report.mjs'); runReports([today, ...Array.from({ length: DAYS_AHEAD }, (_, i) => ilDate(Date.now() + (i + 1) * 86400e3))], { log: note }); } catch (e) { note('דוחות משחק נכשלו: ' + e.message); }   // דוח מלא לכל משחק (נכתב אחרי שכל העדכונים סיימו, כי העדכון מחליף את קבצי היום)
 try { const { runNotify } = await import('./notify.mjs'); await runNotify({ root: ROOT, today, log: note }); } catch (e) { note('התראות נכשלו: ' + e.message); }
 publish('סיום');

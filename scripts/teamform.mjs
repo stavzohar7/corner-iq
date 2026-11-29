@@ -37,7 +37,7 @@ export function teamForm(log, isHome) {
 // תיקון קטן (עד ±0.05) לסיכוי של הימור לפי מה שקורה עכשיו בשתי הקבוצות: מומנטום בשערים/קרנות/בעיטות, מומנטום נקודות להימורי תוצאה, ו"מזל" שמתחיל להתיישר.
 const SC = { g: 0.5, c: 1.5, c1: 0.8, sh: 3, sot: 1.2 }, NM = { g: 'שערים', c: 'קרנות', c1: 'קרנות במחצית', sh: 'בעיטות', sot: 'בעיטות למסגרת' };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)), r1 = x => Math.round(x * 10) / 10;
-export function moAdj(FH, FA, key) {
+export function moAdj(FH, FA, key, SP) {
   if (!FH || !FA) return { d: 0, note: '' };
   const [st, grp, side, ln] = key.split('|'), dir = side === 'over' ? 1 : side === 'under' ? -1 : 0; let d = 0, note = '';
   const lvl = (T, O, k) => { const a = T.w[k] && T.w[k].for, b = O.w[k] && O.w[k].ag, sa = T.s[k] && T.s[k].for, sb = O.s[k] && O.s[k].ag; return (a == null || b == null || sa == null || sb == null) ? null : { now: (a + b) / 2, base: (sa + sb) / 2 }; };
@@ -52,6 +52,10 @@ export function moAdj(FH, FA, key) {
     let fav = 0; const g = key;   // כיוון ההימור: +1 לטובת הבית, -1 לטובת החוץ
     if (/^g\|dc\|1x/.test(g) || /^g\|1x2\|home/.test(g) || /^c\|1x2\|home/.test(g) || /^[gc]\|ah\|home/.test(g) || /^g\|combo\|(1x|home)_/.test(g)) fav = 1;
     else if (/^g\|dc\|x2/.test(g) || /^g\|1x2\|away/.test(g) || /^[gc]\|ah\|away/.test(g) || /^g\|combo\|(x2|away)_/.test(g)) fav = -1;
+    if (fav && SP) {   // מבט מהיציע: תלות בשער הראשון ושמירה על יתרון של הקבוצה שההימור תומך בה
+      const T = fav > 0 ? SP.H : SP.A, nm = fav > 0 ? 'הקבוצה המארחת' : 'הקבוצה האורחת';
+      if (T && T.scoredFirst + T.concededFirst >= 5) { const sf = T.ptsSF / Math.max(1, T.scoredFirst), cf = T.ptsCF / Math.max(1, T.concededFirst); if (cf <= 0.6 && sf - cf >= 1.5 && T.concededFirst / T.n >= 0.35) { d -= 0.02; note = nm + ' תלויה בשער הראשון: כשהיא סופגת ראשונה היא לוקחת ' + r1(cf) + ' נקודות למשחק בלבד, וסופגת ראשונה ב-' + T.concededFirst + ' מתוך ' + T.n + ' משחקים.'; } else if (cf >= 1.2 && T.concededFirst >= 3) { d += 0.01; note = nm + ' יודעת לחזור גם כשהיא סופגת ראשונה (' + r1(cf) + ' נקודות למשחק במקרים כאלה).'; } }
+      if (T && T.lead >= 4 && T.leadWon / T.lead <= 0.5) { d -= 0.015; note += (note ? ' ' : '') + nm + ' מפסידה יתרונות: רק ' + T.leadWon + ' ניצחונות מתוך ' + T.lead + ' משחקים שבהם הובילה.'; } }
     if (fav) { const dm = FH.mom - FA.mom, dd = (FH.dom6 != null && FA.dom6 != null) ? FH.dom6 - FA.dom6 : 0; d += fav * (0.02 * cl(dm / 1.5, -1, 1) + 0.02 * cl(dd / 0.15, -1, 1));
       if (Math.abs(dm) >= 0.8 || Math.abs(dd) >= 0.08) note = `מומנטום: ${dm * fav >= 0 ? 'הכיוון של הפרשי הכושר והשליטה בשבועות האחרונים תומך בהימור' : 'הכיוון של הפרשי הכושר והשליטה בשבועות האחרונים סותר קצת את ההימור'}.`; }
   }
