@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { teamForm } from './teamform.mjs';
+import { loadStories, teamId365, profile as storyProfile, fanLines } from './storyprofile.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -64,6 +65,16 @@ export function buildReport(f, ctx = {}) {
     one(hn, FH, true); one(an, FA, false);
     if (FH && FA && FH.w.g.for != null && FA.w.g.for != null) { const now = (FH.w.g.for + FA.w.g.ag) / 2 + (FA.w.g.for + FH.w.g.ag) / 2, base = (FH.s.g.for + FA.s.g.ag) / 2 + (FA.s.g.for + FH.s.g.ag) / 2; p.push('קריאה משולבת: ' + (now >= base + 0.3 ? 'בשקלול המשחקים האחרונים שתי הקבוצות ביחד מצביעות על משחק פתוח יותר מהרגיל (צפי של ' + r1(now) + ' שערים לעומת ' + r1(base) + ' בממוצע העונה).' : now <= base - 0.3 ? 'בשקלול המשחקים האחרונים שתי הקבוצות ביחד מצביעות על משחק סגור יותר מהרגיל (צפי של ' + r1(now) + ' שערים לעומת ' + r1(base) + ' בממוצע העונה).' : 'המגמה האחרונה כמעט זהה לממוצע העונה, ואין סיבה להזיז את הצפי.')); }
     if (p.length) S.push({ t: '🎬 מה באמת קורה: מומנטום ותמונת המשחקים האחרונים', p }); }
+  // 2c. מבט מהיציע: מה קרה בפועל בכל משחק של הקבוצות (שערים לפי דקה, מי כובש ראשון, מה קורה אחרי יתרון/פיגור, כדורים נייחים, כרטיסים, חילופים), מתוך סיפורי המשחקים
+  if (ctx.T) { const idH = teamId365(ctx.T, f.home), idA = teamId365(ctx.T, f.away), PH = idH ? storyProfile(ctx.T, idH, true) : null, PA = idA ? storyProfile(ctx.T, idA, false) : null, p = [...fanLines(hn, PH), ...fanLines(an, PA)];
+    if (PH && PA) {
+      if (PH.late76For >= 2 && PA.late76Ag >= 2) p.push('שער מאוחר מסתמן: ' + hn + ' כובשת אחרי דקה 75 (' + PH.late76For + ' שערים) ו' + an + ' סופגת אז (' + PA.late76Ag + ').');
+      if (PA.late76For >= 2 && PH.late76Ag >= 2) p.push('שער מאוחר מסתמן: ' + an + ' כובשת אחרי דקה 75 (' + PA.late76For + ' שערים) ו' + hn + ' סופגת אז (' + PH.late76Ag + ').');
+      if (PH.scoredFirst >= 5 && PA.concededFirst >= 5) p.push('דינמיקת השער הראשון: ' + hn + ' פותחת בשער ב-' + PH.scoredFirst + ' מתוך ' + PH.n + ' משחקים, ו' + an + ' סופגת ראשונה ב-' + PA.concededFirst + ' מתוך ' + PA.n + '. אם ' + hn + ' תבקיע ראשונה, המשחק עלול להיגמר מוקדם.');
+      if (PA.scoredFirst >= 5 && PH.concededFirst >= 5) p.push('דינמיקת השער הראשון: ' + an + ' פותחת בשער ב-' + PA.scoredFirst + ' מתוך ' + PA.n + ' משחקים, ו' + hn + ' סופגת ראשונה ב-' + PH.concededFirst + ' מתוך ' + PH.n + '.');
+      if (PH.topFm && PA.topFm) p.push('מערכים נפוצים: ' + hn + ' ' + PH.topFm[0] + ', ' + an + ' ' + PA.topFm[0] + '.');
+    }
+    if (p.length) S.push({ t: '🏟 מבט מהיציע: איך כל קבוצה משחקת בכל פעם', p }); }
   // 3. סגנון
   { const p = [];
     (f.scout && f.scout.lines || []).map(clean).filter(x => x && !/ בבית: | בחוץ: |מול קבוצות מ|מול סוג כזה/.test(x)).slice(0, 5).forEach(x => p.push(x));
@@ -112,6 +123,7 @@ export function buildReport(f, ctx = {}) {
 }
 
 export function runReports(dates, { root = ROOT, log = () => {} } = {}) {
+  let T = null; try { T = loadStories(); if (!T.n) T = null; } catch (e) { log('סיפורי משחק לא נטענו: ' + e.message); }
   const leagues = readJson(path.join(root, 'data', 'days', 'index.json'), {}).leagues || null;
   const slips = readJson(path.join(root, 'data', 'slips.json'), { days: [] });
   let n = 0;
@@ -120,7 +132,7 @@ export function runReports(dates, { root = ROOT, log = () => {} } = {}) {
     const mine = {}, sd = slips.days.find(x => x.date === date), seen = new Set();
     const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o.legs)) { o.legs.forEach(l => { if (l.sport !== 'f') return; const k = l.id + '|' + l.key; if (seen.has(k)) return; seen.add(k); (mine[String(l.id)] ||= []).push(l); }); return; } Object.values(o).forEach(walk); }; if (sd) walk(sd.k || {});
     const lgs = day.leagues || leagues || [];
-    for (const f of day.fixtures) { if (!f.home || !f.away) continue; try { f.report = buildReport(f, { leagues: lgs, mine: mine[String(f.id)] }); n++; } catch (e) { log('report ' + f.id + ': ' + e.message); } }
+    for (const f of day.fixtures) { if (!f.home || !f.away) continue; try { f.report = buildReport(f, { leagues: lgs, mine: mine[String(f.id)], T }); n++; } catch (e) { log('report ' + f.id + ': ' + e.message); } }
     fs.writeFileSync(file, JSON.stringify(day));
   }
   log('דוחות משחק: ' + n);

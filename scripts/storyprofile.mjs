@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
-const norm = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\b(fc|cf|sc|ac|as|afc|cd|sv|fk|if|bk|ssc|rc|us|ud|sd|1\.|1899|04|05|1907|1846|ev|fsv)\b/g, '').replace(/[^a-z0-9]/g, '');
+const norm = n => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b\d+\.\s*/g, '').replace(/\b(fc|cf|sc|ac|as|afc|cd|sv|fk|if|bk|ssc|rc|us|ud|sd|1899|04|05|1907|1846|ev|fsv)\b/g, '').replace(/[^a-z0-9]/g, '');
 const r1 = x => Math.round(x * 10) / 10;
 
 export function loadStories() {
@@ -18,7 +18,14 @@ export function loadStories() {
   return { byTeam, names, n: Object.keys(db.games).length };
 }
 // מוצא את מזהה הקבוצה ב-365 לפי השם האנגלי שבמזהה שלנו ("D2:Holstein Kiel") או לפי שם
-export function teamId365(T, team) { const raw = String(team.id || ''), en = raw.includes(':') ? raw.split(':').slice(1).join(':') : ''; return T.names.get(norm(en)) || T.names.get(norm(team.name)) || null; }
+export function teamId365(T, team) {
+  const raw = String(team.id || ''); if (/^\d+$/.test(raw)) return Number(raw);   // קבוצות שמזהה שלהן הוא כבר מזהה 365
+  const ALIAS = { espanol: 'espanyol', "m'gladbach": 'monchengladbach', 'man city': 'manchester city', "nott'm forest": 'nottingham forest', 'ein frankfurt': 'eintracht frankfurt', 'man united': 'manchester united', 'ath madrid': 'atletico madrid', 'ath bilbao': 'athletic club', 'sp lisbon': 'sporting cp', 'sp braga': 'braga', 'paris sg': 'paris saint germain', 'leverkusen': 'bayer leverkusen', 'bayern munich': 'bayern munchen' };
+  let en0 = raw.includes(':') ? raw.split(':').slice(1).join(':') : ''; const en = ALIAS[en0.toLowerCase()] || en0, keys = [norm(en), norm(en0), norm(team.name)].filter(k => k && k.length >= 3);
+  for (const k of keys) if (T.names.has(k)) return T.names.get(k);
+  for (const k of keys) { let best = null; for (const [n, id] of T.names) { if (n.length >= 4 && k.length >= 4 && (n.includes(k) || k.includes(n))) { const diff = Math.abs(n.length - k.length); if (!best || diff < best.diff) best = { id, diff }; } } if (best && best.diff <= 8) return best.id; }
+  return null;
+}
 
 const per = m => m < 16 ? 0 : m < 31 ? 1 : m < 46 ? 2 : m < 61 ? 3 : m < 76 ? 4 : 5;
 export function profile(T, id, isHome) {
@@ -45,7 +52,7 @@ export function fanLines(nm, P) {
   if (P.goalsAg >= 4) { const late = P.agP[4] + P.agP[5]; if (P.agP[0] >= 2 && P.early15Ag >= 2) o.push(`${nm} נכנסת למשחקים בלי ריכוז: ${P.early15Ag} שערים נספגו ב-15 הדקות הראשונות.`); if (late / P.goalsAg >= 0.5) o.push(`${nm} דועכת בסוף: ${late} מתוך ${P.goalsAg} השערים שהיא סופגת נכנסים אחרי דקה 60 (${P.late76Ag} אחרי דקה 75), ולכן שערי הסוף מסוכנים נגדה.`); }
   const dec = P.scoredFirst + P.concededFirst; if (dec >= 5) { o.push(`כשהיא מבקיעה ראשונה (${P.scoredFirst} משחקים) היא לוקחת ${r1(P.ptsSF / Math.max(1, P.scoredFirst))} נקודות למשחק; כשהיא סופגת ראשונה (${P.concededFirst}) רק ${r1(P.ptsCF / Math.max(1, P.concededFirst))}.`.replace(/^/, `${nm}: `)); }
   if (P.lead >= 3) o.push(`${nm}: מתוך ${P.lead} משחקים שבהם הובילה הסתיימו בניצחון ${P.leadWon}${P.leadWon < P.lead * 0.6 ? ' (מפסידה יתרונות)' : P.leadWon === P.lead ? ' (שומרת על יתרון)' : ''}.`);
-  if (P.trail >= 3) o.push(`${nm}: בשפל של ${P.trail} משחקים שבהם פיגרה היא לקחה ${r1(P.trailPts / P.trail)} נקודות למשחק${P.trailPts / P.trail >= 1 ? ' (יודעת לחזור)' : ' (מתקשה לחזור)'}.`);
+  if (P.trail >= 3) o.push(`${nm}: ב-${P.trail} משחקים שבהם פיגרה היא לקחה ${r1(P.trailPts / P.trail)} נקודות למשחק${P.trailPts / P.trail >= 1 ? ' (יודעת לחזור)' : ' (מתקשה לחזור)'}.`);
   if (P.goalsFor >= 5) { const sp = P.cornerFor + P.setFor + P.pensFor; if (sp / P.goalsFor >= 0.35) o.push(`${nm} מסתמכת על כדורים נייחים: ${sp} מתוך ${P.goalsFor} שעריה (קרנות, בעיטות חופשיות ופנדלים).`); if (P.fastFor / P.goalsFor >= 0.25) o.push(`${nm} מסוכנת במתפרצות: ${P.fastFor} מתוך ${P.goalsFor} שעריה הגיעו ממתפרצת.`); }
   if (P.top[0] && P.goalsFor >= 5 && P.top[0][1] / P.goalsFor >= 0.3) o.push(`הכובש המרכזי של ${nm}: ${P.top[0][0]} (${P.top[0][1]} שערים מתוך ${P.goalsFor}). חיסור שלו משנה הרבה.`);
   if (P.pensAg >= 2) o.push(`${nm} נשפטה ל-${pl(P.pensAg, 'פנדל אחד', P.pensAg + ' פנדלים')} נגדה ב-${N} משחקים.`);
