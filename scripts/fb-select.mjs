@@ -237,7 +237,7 @@ const PREF = c => (c.corner ? 0.65 : (['res', 'dc-1x', 'dc-x2', 'dc-12'].include
 const BAND_MIN = 3, BAND_MAX = 5.3, BAND_MID = 4.4;
 function gameOptions(pool, min) {
   const byGame = new Map();
-  for (const c of pool.filter(c => c.pb >= (c.key.split('|')[1] === '1x2' ? min - 0.06 : min) && c.pb * c.odds - 1 >= (globalThis.__EVLOW ? -0.2 : EV_MIN))) (byGame.get(gid(c)) || byGame.set(gid(c), []).get(gid(c))).push(c);
+  for (const c of pool.filter(c => c.pb >= (c.key.split('|')[1] === '1x2' ? min - 0.06 : min) && c.pb * c.odds - 1 >= (globalThis.__EVFLOOR != null ? globalThis.__EVFLOOR : globalThis.__EVLOW ? -0.2 : EV_MIN))) (byGame.get(gid(c)) || byGame.set(gid(c), []).get(gid(c))).push(c);
   const res = [];
   for (const L of byGame.values()) {
     L.sort((x, y) => y.rank - x.rank);
@@ -282,10 +282,12 @@ const futureCup = lg => matched.some(m => Number(m.f.lg) === lg && m.f.ts * 1000
 const SLOTS = [{ from: 19 * 60 + 15, to: 20 * 60 + 15, label: '19:45' }, { from: 21 * 60 + 30, to: 22 * 60 + 30, label: '22:00' }];
 const isMain = c => MAIN && Number(c.f.lg) === MAIN.lg, lateMain = c => isMain(c) && ilMin(c.f.ts) >= SLOTS[1].from;
 const mainPool = !cupDay ? cands : (cands.filter(lateMain).length >= 6 ? cands.filter(lateMain) : cands.filter(isMain));
-let strong = bandPick(mainPool);
+// הטופס החזק והשני: רק הימורים שהסיכוי שלנו מכסה את המחיר (שווי לא שלילי). הימור ביחס נמוך שנבחר רק לפי סטטיסטיקה, בלי שהסיכוי מצדיק את היחס, לא נכנס אליהם
+const bandPickStrict = (pool, avoid) => { for (const fl of [0, -0.03]) { globalThis.__EVFLOOR = fl; try { const L = bandPick(pool, avoid); if (L.length) return L; } finally { globalThis.__EVFLOOR = null; } } return []; };
+let strong = bandPickStrict(mainPool);
 if (strong.length) { spec.strong.f = strong.map(toLeg); seen.add(sigOf(strong)); }
 const strongGames = new Set(strong.map(gid));
-let second = bandPick(mainPool, strongGames);
+let second = bandPickStrict(mainPool, strongGames);
 // כלל: אותו הימור (משחק+סוג+קו) לא מופיע בשני טפסים באותו יום. אחרי החזק והשני, כל טופס אחר נבנה בלי ההימורים שכבר נבחרו
 // אותו כיוון באותו משחק בשני טפסים נחשב כפילות (למשל "ברצלונה -3 קרנות" ו"סבאח מתחת ל-3.5 קרנות" = שניהם "ברצלונה שולטת בקרנות")
 const USED = new Set(), TOK = new Set(), markUsed = L => L.forEach(c => { USED.add(legSig(c)); const k = effTok(c); if (k) TOK.add(k); });
