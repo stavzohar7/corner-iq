@@ -169,7 +169,7 @@ const spec = { date, strong: {}, second: {}, win: [], fixed: [] }, seen = new Se
 // טפסים חזקים: 3 משחקים. בכל משחק נבחר ההימור החזק ביותר, מכל סוג (תוצאה, שערים, קרנות, בעיטות, צירופים).
 // הימור שני באותו משחק נוסף רק אם הוא גם חזק (רף גבוה יותר), מסוג שונה (לא שני הימורי תוצאה, ולא שני הימורים על אותו מדד), לא סותר את הראשון, ושניהם יחד עדיין סבירים.
 // אם אין הימור שני חזק, המשחק נשאר עם הימור אחד, ובמשחק אחר אפשר שיהיו שניים.
-const CAP_WIN = 4, CAP_LEAGUE = 3, CAP_HIGH = 1;
+const CAP_WIN = 6, CAP_LEAGUE = 4, CAP_HIGH = 1;
 const PAIR_MIN = 0.6, PAIR_JOINT_MIN = 0.36;
 const grpOf = c => c.key.split('|')[1], resFam = c => ['dc', '1x2', 'combo'].includes(grpOf(c));
 const famKey = c => resFam(c) ? 'res' : c.stat + '|' + grpOf(c);

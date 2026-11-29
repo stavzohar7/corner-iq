@@ -581,3 +581,6 @@ h2 { font-size: 21px; } h3.secTitle { font-size: 17px; margin: 18px 0 8px; }
 .wkBar { display: inline-block; width: 90px; height: 8px; background: var(--card-2, #2a3a3a); border-radius: 4px; overflow: hidden; vertical-align: middle; } .wkBar i { display: block; height: 100%; background: #2ec27e; }
 .wkHl { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: rgba(46, 194, 126, .08); border: 1px solid rgba(46, 194, 126, .25); line-height: 1.9; font-size: 14px; }
 .sunBanner { border-color: rgba(46, 194, 126, .5); } .sunBanner .btn { margin-top: 8px; }
+
+/* דוח משחק מלא */
+.reportCard h5 { margin: 14px 0 4px; font-size: 15px; color: var(--accent, #2ec27e); } .reportCard p { margin: 4px 0; line-height: 1.7; font-size: 14.5px; } .reportCard .repHead { font-size: 16px; margin: 2px 0 6px; }

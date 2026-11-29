@@ -1,0 +1,118 @@
+// דוח מקצועי מלא לכל משחק כדורגל, נבנה מהנתונים בקובץ היום (כושר, סגנון, מאמנים, חיסורים, צפי, מול סוגי יריבות, הימורים שלנו והסיכונים).
+// הדוח נכתב ל-fixture.report = { head, sections: [{ t, p: [פסקאות] }] } ומוצג באתר בעמוד המשחק. רץ אוטומטית בכל עדכון (auto.mjs), בלי Claude.
+//   node scripts/report.mjs [DATE...]     (בלי תאריך: מהיום ועד 4 ימים קדימה)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const clean = x => String(x || '').replace(/[⁦-⁩]/g, '').trim();
+const r1 = x => Math.round(x * 10) / 10, num = x => (x == null || Number.isNaN(x)) ? null : r1(x);
+const TIER = { top: 'עליון', mid: 'אמצעי', bot: 'תחתון' };
+const CUPS = new Set([2, 3, 848]);   // מפעלי אירופה
+const gw = x => x == null ? '' : r1(x) === 1 ? 'שער אחד' : r1(x) + ' שערים';
+const WDL = s => { const a = String(s || '').slice(0, 6).split(''); return { w: a.filter(x => x === 'W').length, d: a.filter(x => x === 'D').length, l: a.filter(x => x === 'L').length, n: a.length }; };
+const plural = (n, one, many) => n === 1 ? one : n + ' ' + many;
+const win = n => n === 0 ? 'בלי ניצחונות' : n === 1 ? 'ניצחון אחד' : n + ' ניצחונות', dr = n => n === 0 ? 'בלי תיקו' : n === 1 ? 'תיקו אחד' : n + ' תיקו', ls = n => n === 0 ? 'בלי הפסדים' : n === 1 ? 'הפסד אחד' : n + ' הפסדים';
+const rec = (w, d, l) => [win(w), dr(d), ls(l)].join(', ');
+// התוצאה הסבירה ביותר לפי פואסון (לצפי מקורב)
+function modeScore(h, a) { const P = (m, k) => { let v = Math.exp(-m); for (let i = 1; i <= k; i++) v *= m / i; return v; }; let best = [0, 0, 0]; for (let i = 0; i <= 5; i++) for (let j = 0; j <= 5; j++) { const p = P(h, i) * P(a, j); if (p > best[2]) best = [i, j, p]; } return best[0] + '-' + best[1]; }
+const posEffect = text => /שוער/.test(text) ? 'שוער חלופי: פחות ביטחון בהגנה ובמשחק האוויר' : /חלוץ|כנף|התקפה/.test(text) ? 'פחות איום בחלק הקדמי' : /קשר/.test(text) ? 'פחות שליטה והתקדמות באמצע' : /מגן|בלם|הגנה/.test(text) ? 'הגנה פחות יציבה' : 'שינוי בהרכב';
+
+export function buildReport(f, ctx = {}) {
+  const hn = clean(f.home.name), an = clean(f.away.name), E = f.exp || {}, ch = f.character || {}, mw = ch.mw || null, S = [];
+  const lgInfo = (ctx.leagues || []).find(l => l.id === f.lg), lgName = lgInfo ? lgInfo.he : '';
+  const sp = t => (t && t.splits) || {}, hr = sp(f.home).role, ar = sp(f.away).role, hall = sp(f.home).all, aall = sp(f.away).all;
+  const time = new Date(f.ts * 1000).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
+  const fav = mw ? Math.max(mw.h, mw.a) : null, favHome = mw ? mw.h >= mw.a : null, favName = favHome ? hn : an;
+  const kind = !mw ? null : fav >= 0.62 ? 'clear' : fav >= 0.48 ? 'slight' : 'open';
+  // 1. מסגרת
+  { const p = [];
+    p.push(`${lgName ? lgName + ' · ' : ''}${f.round ? 'מחזור ' + f.round + ' · ' : ''}${time}${f.venue ? ' · ' + clean(f.venue) : ''}${f.ref ? ' · שופט: ' + clean(f.ref) : ''}.`);
+    if (f.home.rank && f.away.rank) p.push(`${hn} במקום ${f.home.rank} מתוך ${f.home.nTeams || ''}${f.home.ppg != null ? ' (בממוצע ' + num(f.home.ppg) + ' נקודות למשחק)' : ''}, ${an} במקום ${f.away.rank}${f.away.ppg != null ? ' (בממוצע ' + num(f.away.ppg) + ' נקודות למשחק)' : ''}.`);
+    if (kind === 'clear') p.push(`${favName} פייבוריטית ברורה: ${favHome ? 'בבית, מול' : 'גם בחוץ, מול'} ${favHome ? an : hn}, ולכן אנחנו מצפים שתשלוט במשחק ותקבע את הקצב.`);
+    else if (kind === 'slight') p.push(`${favName} עדיפה קצת, אבל זה לא משחק שנגמר מראש: ${favHome ? an : hn} יכולה לקחת נקודות.`);
+    else p.push('משחק שקול, בלי פייבוריטית ברורה: כל אחת משלוש התוצאות אפשרית, ובמשחק כזה קשה לסמוך על הימור תוצאה ישיר.');
+    if (mw && mw.d >= 0.3) p.push('הסיכוי לתיקו גבוה יחסית, ולכן "לא מפסידה" עדיף מ"מנצחת" כשיש יתרון קטן.');
+    const rest = f.ctx && f.ctx.rest; if (rest && rest.h && rest.a) { const x = rest.h.days, y = rest.a.days; p.push(`ימי מנוחה מהמשחק הקודם: ${hn} ${x}, ${an} ${y}${Math.abs(x - y) >= 2 ? ' (פער שעשוי להשפיע על הכוח בסוף המשחק)' : ''}.`); }
+    const stk = f.ctx && f.ctx.stakes; if (stk && (stk.h || stk.a)) p.push(`מה על הכף: ${[stk.h && hn + ': ' + (stk.h.text || stk.h), stk.a && an + ': ' + (stk.a.text || stk.a)].filter(Boolean).join(' · ')}.`);
+    if (ch.label && !/^משחק אירופי$/.test(ch.label)) p.push('אופי המשחק: ' + ch.label + '.'); else if (ch.label && CUPS.has(f.lg)) p.push('משחק אירופי: הקבוצות נוטות להיות זהירות יותר, ולפעמים מסובבות שחקנים בין משחקי ליגה.');
+    if (ch.lines) ch.lines.slice(1).forEach(x => { const t = clean(x); if (t && !/^משחק שקול/.test(t) && (CUPS.has(f.lg) || !/אירופה/.test(t))) p.push(t); });
+    S.push({ t: '🏟 מסגרת המשחק', p }); }
+  // 2. כושר ומצב
+  { const p = [], teamLine = (nm, T, R, isHome) => {
+      const w = WDL(T.form); let s = `${nm}: ב-${w.n || 6} המשחקים האחרונים ${rec(w.w, w.d, w.l)}${T.form ? ' (' + T.form + ')' : ''}.`;
+      if (R && R.n && T.role) s += ` ${isHome ? 'בבית' : 'בחוץ'} (${R.n} משחקים): ${rec(T.role.w, T.role.d, T.role.l)}, כובשת בממוצע ${gw(R.st.g[0])} וסופגת ${gw(R.st.g[1])} למשחק.`;
+      else if (T.all && T.all.n) s += ` בכל המשחקים: כובשת בממוצע ${gw(T.all.st.g[0])} וסופגת ${gw(T.all.st.g[1])}.`;
+      return s; };
+    p.push(teamLine(hn, f.home, hr, true)); p.push(teamLine(an, f.away, ar, false));
+    (f.story || []).map(clean).filter(x => /מתקשה|מתעוררת|ללא ניצחון|רצף|בלי ניצחון|מאז/.test(x)).slice(0, 3).forEach(x => p.push(x));
+    S.push({ t: '📈 כושר ומצב', p }); }
+  // 3. סגנון
+  { const p = [];
+    (f.scout && f.scout.lines || []).map(clean).filter(x => x && !/ בבית: | בחוץ: |מול קבוצות מ|מול סוג כזה/.test(x)).slice(0, 5).forEach(x => p.push(x));
+    const lg = E.sh && E.sh.lg, sh = (R, nm) => R && R.n && R.st.sh ? `${nm}: בעיטות בממוצע ${num(R.st.sh[0])} למשחק (ומרשה ${num(R.st.sh[1])}), מהן ${num(R.st.sot[0])} למסגרת; קרנות ${num(R.st.c[0])} (ומרשה ${num(R.st.c[1])}).` : null;
+    [sh(hr, hn), sh(ar, an)].filter(Boolean).forEach(x => p.push(x));
+    if (lg) p.push(`לשם השוואה, ממוצע הליגה הוא ${num(lg.h)} בעיטות לקבוצה בבית ו-${num(lg.a)} בחוץ.`);
+    S.push({ t: '🧩 סגנון ושיטה', p }); }
+  // 4. מול סוגי יריבות
+  { const p = [], mu = f.matchup || {}, one = (nm, T, opp) => { if (!opp || !opp.tier) return null; const X = (T.splits || {})[opp.tier], A = (T.splits || {}).all; if (!X || !X.n || !A || !A.n) return null;
+      const dg = X.st.g[0] - A.st.g[0], dc = X.st.c[0] - A.st.c[0];
+      return `${nm} מול קבוצות מהשליש ה${TIER[opp.tier]} (${X.n} משחקים): כובשת בממוצע ${gw(X.st.g[0])} (בכל המשחקים ${gw(A.st.g[0])}) ומקבלת ${num(X.st.c[0])} קרנות (בכל המשחקים ${num(A.st.c[0])}). ${dg >= 0.4 ? 'מול יריבה מהסוג הזה היא נפתחת וכובשת יותר.' : dg <= -0.4 ? 'מול יריבה מהסוג הזה היא כובשת פחות מהרגיל.' : 'אין שינוי גדול מול יריבה כזו.'}${dc >= 1.2 ? ' מביאה הרבה יותר קרנות.' : dc <= -1.2 ? ' מביאה פחות קרנות.' : ''}`; };
+    [one(hn, f.home, mu.h), one(an, f.away, mu.a)].filter(Boolean).forEach(x => p.push(x));
+    if (f.cross && f.cross.lgH !== f.cross.lgA) p.push('הקבוצות מליגות שונות: הסטטיסטיקה של כל אחת נלקחה מהליגה שלה והותאמה לפער העוצמה, ולכן הצפי פחות מדויק מבמשחק ליגה רגיל.');
+    if (ch.rivalry && ch.rivalry.derby) p.push('דרבי: במשחק כזה הסטטיסטיקה העונתית פחות משקפת, ויש יותר עצבנות, כרטיסים והפסקות.');
+    if (p.length) S.push({ t: '🆚 איך כל אחת מתנהגת מול סוג היריבה', p }); }
+  // 5. חיסורים
+  { const p = [], items = (f.news && f.news.items) || [], by = { h: [], a: [] }; items.forEach(i => { if (by[i.side]) by[i.side].push(i); });
+    for (const [side, nm] of [['h', hn], ['a', an]]) { const L = by[side].filter(i => i.impact !== 'none'); if (!L.length) { p.push(`${nm}: אין חיסורים מהותיים ידועים.`); continue; }
+      p.push(`${nm}: ` + L.slice(0, 5).map(i => clean(i.text).replace(/\s*·\s*חזרה צפויה[^·]*$/, '') + (i.impact === 'high' || i.impact === 'medium' ? ' → ' + posEffect(i.text) : '')).join(' | ')); }
+    p.push(ctx.lineups ? 'הרכבים: ' + ctx.lineups : 'ההרכבים עדיין לא סופיים: כדאי לבדוק אותם כשעה לפני המשחק, במיוחד כשיש חיסורים בהגנה.');
+    S.push({ t: '🚑 חיסורים והרכבים', p }); }
+  // 6. צפי ותרחישים
+  { const p = [], g = E.g, c = E.c, c1 = E.c1, sh = E.sh, sot = E.sot;
+    if (g) { p.push(`שערים: צפי ${num(g.h)}–${num(g.a)} (סה״כ ${num(g.total)}${g.lg ? ', ממוצע הליגה ' + num(g.lg.total) : ''}). התוצאה הסבירה ביותר לפי הצפי: ${modeScore(g.h, g.a)}.`);
+      p.push(g.total >= (g.lg ? g.lg.total : 2.6) + 0.35 ? 'צפי גבוה מהממוצע: משחק שנוטה להיות פתוח, עם שערים משני הצדדים.' : g.total <= (g.lg ? g.lg.total : 2.6) - 0.35 ? 'צפי נמוך מהממוצע: משחק שנוטה להיות סגור וזהיר, עם מעט מצבים.' : 'צפי קרוב לממוצע הליגה: בלי נטייה ברורה לפתוח או לסגור את המשחק.'); }
+    if (c) p.push(`קרנות: צפי ${num(c.h)}–${num(c.a)} (סה״כ ${num(c.total)}${c.lg ? ', ממוצע הליגה ' + num(c.lg.total) : ''}), במחצית הראשונה בערך ${num(c1 && c1.total)}.${kind === 'clear' ? ' בפייבוריטית ברורה הקרנות נוטות להתחלק באופן לא שווה: הפייבוריטית מקבלת רוב הקרנות והחלשה מאוד מעטות.' : ''}`);
+    if (sh && sot) p.push(`בעיטות: צפי ${num(sh.h)}–${num(sh.a)} (סה״כ ${num(sh.total)}), מהן למסגרת ${num(sot.h)}–${num(sot.a)}.`);
+    if (kind === 'clear') { p.push(`תרחיש מרכזי: ${favName} שולטת בכדור ומבקיעה ראשונה; ${favHome ? an : hn} מתבצרת ומנסה התקפות מעבר. אם החלשה מבקיעה ראשונה, המשחק מתהפך ויכול להיפתח.`); p.push(`תרחיש מסוכן: ${favName} מפספסת מצבים והמשחק נגמר בהפרש קטן; לכן נזהרים מהנדיקאפ גדול.`); }
+    else if (kind === 'open') { p.push('תרחיש מרכזי: משחק צמוד שמוכרע בפרט קטן (כדור נייח, טעות הגנתית).'); p.push('תרחיש מסוכן: תיקו משעמם, ולכן הימורי "מנצחת" מסוכנים וכדאי להעדיף "לא מפסידה" לצד שנראה טוב יותר.'); }
+    else { p.push(`תרחיש מרכזי: ${favName} מנצחת בהפרש קטן.`); p.push('תרחיש מסוכן: הקבוצה השנייה מחזיקה מעמד ולוקחת נקודה.'); }
+    S.push({ t: '🔮 צפי ותרחישים', p }); }
+  // 7. ההימורים שלנו
+  { const p = [], mine = ctx.mine || [];
+    if (mine.length) { const W = x => clean(x || '').split(/\s+/).filter(Boolean); let base = null;   // מוציאים מההימורים הבאים את הפתיחה המשותפת (תיאור המשחק) שכבר הופיעה בהימור הראשון
+      mine.forEach(l => { let w = W(l.why); if (base) { let i = 0; while (i < w.length && i < base.length && w[i] === base[i]) i++; if (i >= 8) { const rest = w.slice(i); w = rest.join(' ').length >= 25 ? rest : w.slice(-14); } } else base = w.slice(); p.push(`${l.label} (יחס ${l.odds}): ${w.join(' ').slice(0, 420) || 'נבחר לפי הצפי והממוצעים.'}`); }); }
+    else p.push('לא נבחר הימור במשחק הזה בטפסים: אף הימור לא עבר את הרף שלנו, או שהיחסים עוד לא נקראו. כשיהיה הימור הוא יופיע כאן.');
+    const risks = [];
+    if ((f.scout && f.scout.lines || []).some(x => /מאמן חדש/.test(x))) risks.push('מאמן חדש: ההיסטוריה פחות אמינה');
+    if (!(f.exp && f.exp.g)) risks.push('אין צפי מלא');
+    if ((f.home.games || 0) < 8 || (f.away.games || 0) < 8) risks.push('מעט משחקים העונה');
+    if (CUPS.has(f.lg)) risks.push('משחק אירופי: סיבוב שחקנים אפשרי');
+    if (risks.length) p.push('מה יכול לשבש: ' + risks.join(', ') + '.');
+    S.push({ t: '🎯 ההימורים שלנו במשחק', p }); }
+  const head = `${hn} – ${an}: ` + (kind === 'clear' ? `${favName} פייבוריטית ברורה` : kind === 'slight' ? `יתרון קל ל${favName}` : 'משחק שקול') + (E.g && E.g.lg ? (E.g.total >= E.g.lg.total + 0.35 ? ', נוטה להיות פתוח' : E.g.total <= E.g.lg.total - 0.35 ? ', נוטה להיות סגור' : '') : '');
+  return { head, sections: S.filter(s => s.p.length) };
+}
+
+export function runReports(dates, { root = ROOT, log = () => {} } = {}) {
+  const leagues = readJson(path.join(root, 'data', 'days', 'index.json'), {}).leagues || null;
+  const slips = readJson(path.join(root, 'data', 'slips.json'), { days: [] });
+  let n = 0;
+  for (const date of dates) {
+    const file = path.join(root, 'data', 'days', date + '.json'), day = readJson(file); if (!day || !day.fixtures) continue;
+    const mine = {}, sd = slips.days.find(x => x.date === date), seen = new Set();
+    const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o.legs)) { o.legs.forEach(l => { if (l.sport !== 'f') return; const k = l.id + '|' + l.key; if (seen.has(k)) return; seen.add(k); (mine[String(l.id)] ||= []).push(l); }); return; } Object.values(o).forEach(walk); }; if (sd) walk(sd.k || {});
+    const lgs = day.leagues || leagues || [];
+    for (const f of day.fixtures) { if (!f.home || !f.away) continue; try { f.report = buildReport(f, { leagues: lgs, mine: mine[String(f.id)] }); n++; } catch (e) { log('report ' + f.id + ': ' + e.message); } }
+    fs.writeFileSync(file, JSON.stringify(day));
+  }
+  log('דוחות משחק: ' + n);
+  return n;
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const il = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(ms));
+  const dates = process.argv.slice(2).length ? process.argv.slice(2) : Array.from({ length: 5 }, (_, i) => il(Date.now() + i * 86400e3));
+  console.log('נבנו', runReports(dates, { log: console.log }), 'דוחות');
+}

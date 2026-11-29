@@ -735,6 +735,7 @@ function renderMatch(i) {
   }
   html += ourBetsCard(f);
   const picks = f.picks.map(k => f.markets[k]), exStart = html.length;
+  if (f.report && f.report.sections) html += '<div class="card reportCard"><h4>📑 דוח מלא על המשחק</h4><p class="repHead"><b>' + esc(f.report.head) + '</b></p>' + f.report.sections.map(sc => '<h5>' + esc(sc.t) + '</h5>' + sc.p.map(p => '<p>' + esc(cleanTxt(p)) + '</p>').join('')).join('') + '</div>';
   if (f.expert) html += '<div class="card expertCard"><h4>🧠 הדעה שלנו על המשחק' + (f.expert.head ? ' — ' + esc(f.expert.head) : '') + '</h4>' + f.expert.take.map(p => cleanTxt(p)).filter(Boolean).map(p => '<p>' + esc(p) + '</p>').join('') + '<p class="muted" style="margin:8px 0 0;font-size:12px">נכתב אחרי קריאה של כל משחקי העונה של שתי הקבוצות: בית וחוץ, מול גדולות וקטנות ומול קבוצות שמתבצרות.</p></div>';
   html += f.story && f.story.length ? '<div class="card storyCard"><h4>📖 איך המשחק הזה נראה</h4>' + f.story.map(p => cleanTxt(p)).filter(Boolean).map(p => '<p>' + esc(p) + '</p>').join('') + '</div>' + (!f.expert && f.opinion && f.opinion.length ? '<div class="card opinionCard"><h4>🧠 המחשבה שלנו</h4>' + f.opinion.map(p => cleanTxt(p)).filter(Boolean).map(p => '<p>' + esc(p) + '</p>').join('') + '</div>' : '') : '<div class="card"><h4>🔎 מי נגד מי</h4><ul class="notes"><li>' + matchupLine(f, 'h') + '</li><li>' + matchupLine(f, 'a') + '</li></ul></div>';
   const exEnd = html.length;
