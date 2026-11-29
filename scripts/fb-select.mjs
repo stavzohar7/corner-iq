@@ -282,6 +282,8 @@ let second = bandPick(mainPool, strongGames);
 // אותו כיוון באותו משחק בשני טפסים נחשב כפילות (למשל "ברצלונה -3 קרנות" ו"סבאח מתחת ל-3.5 קרנות" = שניהם "ברצלונה שולטת בקרנות")
 const USED = new Set(), TOK = new Set(), markUsed = L => L.forEach(c => { USED.add(legSig(c)); const k = effTok(c); if (k) TOK.add(k); });
 const notUsed = c => { if (USED.has(legSig(c))) return false; const k = effTok(c); return !(k && TOK.has(k)); };
+{ // הימורים שכבר בטפסים נעולים (שמשחק שלהם התחיל) לא חוזרים בטפסים חדשים של אותו יום
+  try { const sd = (readJson(path.join(ROOT, 'data', 'slips.json')).days || []).find(d => d.date === date), lk = new Set(), walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o.legs)) { if (o.legs.some(l => l.ts * 1000 < Date.now())) o.legs.forEach(l => lk.add(String(l.id) + '|' + l.key)); return; } Object.values(o).forEach(walk); }; if (sd) { walk(sd.k || {}); markUsed(cands.filter(c => lk.has(gid(c) + '|' + c.key))); } } catch (e) { /* בלי נעולים */ } }
 markUsed([...strong, ...second]);
 if (second.length) { spec.second.f = second.map(toLeg); seen.add(sigOf(second)); }
 // טפסי שעות: צברים של עד שעה וחצי בין תחילות המשחקים
