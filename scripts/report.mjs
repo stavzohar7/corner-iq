@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { teamForm } from './teamform.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -49,6 +50,20 @@ export function buildReport(f, ctx = {}) {
     p.push(teamLine(hn, f.home, hr, true)); p.push(teamLine(an, f.away, ar, false));
     (f.story || []).map(clean).filter(x => /מתקשה|מתעוררת|ללא ניצחון|רצף|בלי ניצחון|מאז/.test(x)).slice(0, 3).forEach(x => p.push(x));
     S.push({ t: '📈 כושר ומצב', p }); }
+  // 2b. מה באמת קורה: מומנטום ותמונת המשחקים האחרונים (נבנה מיומן המשחקים של כל קבוצה: מי היריבה, בית/חוץ, שליטה בבעיטות ובקרנות מול התוצאה)
+  { const FH = teamForm(f.home.log, true), FA = teamForm(f.away.log, false), p = [], dd = ts => new Date(ts * 1000).toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric' });
+    const tierWord = t => t === 'top' ? 'מהצמרת' : t === 'bot' ? 'מהתחתית' : 'מהאמצע', rw = r => r === 'W' ? 'ניצחה' : r === 'D' ? 'תיקו' : 'הפסידה';
+    const one = (nm, F, isHome) => { if (!F) return;
+      const bits = [], g = F.w.g, gs = F.s.g; if (g.for != null && gs.for != null) { const d = g.for - gs.for; bits.push(d >= 0.4 ? 'כובשת לאחרונה יותר מהרגיל (' + gw(g.for) + ' למשחק בשקלול המשחקים האחרונים, לעומת ' + gw(gs.for) + ' בכל העונה)' : d <= -0.4 ? 'מתקשה לכבוש לאחרונה (' + gw(g.for) + ' למשחק בשקלול האחרונים, לעומת ' + gw(gs.for) + ' בכל העונה)' : 'קצב הכיבוש יציב'); const e = g.ag - gs.ag; bits.push(e >= 0.4 ? 'סופגת יותר מהרגיל לאחרונה (' + gw(g.ag) + ')' : e <= -0.4 ? 'ההגנה השתפרה לאחרונה (' + gw(g.ag) + ' סופגת)' : 'ההגנה יציבה'); }
+      if (F.ptsPrev != null) bits.push(F.mom >= 0.8 ? 'במגמת עלייה: ' + r1(F.pts4) + ' נקודות למשחק ב-4 האחרונים מול ' + r1(F.ptsPrev) + ' לפני כן' : F.mom <= -0.8 ? 'במגמת ירידה: ' + r1(F.pts4) + ' נקודות למשחק ב-4 האחרונים מול ' + r1(F.ptsPrev) + ' לפני כן' : 'בלי שינוי גדול במומנטום');
+      if (F.nVenue >= 3) { const v = F.wv.g; if (v && v.for != null) bits.push((isHome ? 'בבית' : 'בחוץ') + ' (' + F.nVenue + ' משחקים, בשקלול האחרונים): כובשת ' + gw(v.for) + ' וסופגת ' + gw(v.ag)); }
+      if (F.dom6 != null) bits.push(F.dom6 >= 0.56 ? 'בשישה האחרונים שלטה בבעיטות ובקרנות (עדיפות ברורה במשחק עצמו)' : F.dom6 <= 0.44 ? 'בשישה האחרונים הייתה נחותה בבעיטות ובקרנות (התמונה במגרש חלשה מהתוצאות)' : 'בשישה האחרונים משחקים שקולים בבעיטות ובקרנות');
+      if (F.luckFor >= 0.35) bits.push('יעילות גבוהה מהרגיל: כובשת יותר ממה שהמצבים למסגרת מצדיקים, ולכן סביר שתתיישר כלפי מטה'); else if (F.luckFor <= -0.35) bits.push('חסרת מזל מול השער: כובשת פחות ממה שהמצבים למסגרת מצדיקים, ולכן סביר שתתיישר כלפי מעלה');
+      p.push(nm + ': ' + bits.join('. ') + '.');
+      F.recent.forEach(m => { const v = m.vd; p.push('  • ' + dd(m.ts) + ' ' + (m.v === 'H' ? 'בבית' : 'בחוץ') + ' מול ' + clean(m.opp) + ' (' + tierWord(m.tier) + '): ' + rw(v.r) + ' ' + m.g[0] + '-' + m.g[1] + (v.txt ? ', ' + v.txt : '') + (m.sh ? '. בעיטות ' + m.sh[0] + '-' + m.sh[1] : '') + (m.sot ? ' (למסגרת ' + m.sot[0] + '-' + m.sot[1] + ')' : '') + (m.c ? ', קרנות ' + m.c[0] + '-' + m.c[1] : '') + '.'); }); };
+    one(hn, FH, true); one(an, FA, false);
+    if (FH && FA && FH.w.g.for != null && FA.w.g.for != null) { const now = (FH.w.g.for + FA.w.g.ag) / 2 + (FA.w.g.for + FH.w.g.ag) / 2, base = (FH.s.g.for + FA.s.g.ag) / 2 + (FA.s.g.for + FH.s.g.ag) / 2; p.push('קריאה משולבת: ' + (now >= base + 0.3 ? 'בשקלול המשחקים האחרונים שתי הקבוצות ביחד מצביעות על משחק פתוח יותר מהרגיל (צפי של ' + r1(now) + ' שערים לעומת ' + r1(base) + ' בממוצע העונה).' : now <= base - 0.3 ? 'בשקלול המשחקים האחרונים שתי הקבוצות ביחד מצביעות על משחק סגור יותר מהרגיל (צפי של ' + r1(now) + ' שערים לעומת ' + r1(base) + ' בממוצע העונה).' : 'המגמה האחרונה כמעט זהה לממוצע העונה, ואין סיבה להזיז את הצפי.')); }
+    if (p.length) S.push({ t: '🎬 מה באמת קורה: מומנטום ותמונת המשחקים האחרונים', p }); }
   // 3. סגנון
   { const p = [];
     (f.scout && f.scout.lines || []).map(clean).filter(x => x && !/ בבית: | בחוץ: |מול קבוצות מ|מול סוג כזה/.test(x)).slice(0, 5).forEach(x => p.push(x));

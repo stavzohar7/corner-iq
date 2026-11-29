@@ -5,6 +5,7 @@
 // טפסים: חזק + שני (מכל המשחקים), טפסי שעות (צבר של עד שעה וחצי), טפסים קבועים (בונדסליגה שבת 16:30, פרמייר ליג שבת 17:00), וטופס חזק לכל ליגה.
 // כללי בחירה: הסתברות משולבת (חצי מודל, חצי מחיר האתר) 0.58 ומעלה (ובליגות קטנות יורדים עד 0.5 כדי שיהיה טופס), פער מודל/אתר עד 0.2,
 // ועדיפות לפי הלקחים: בעיטות "מעל", בעיטות למסגרת, כפולה (X2/12), "לא מפסידה" + סך שערים, שערים "מעל", קבוצה כובשת. פחות: שערים/קרנות "מתחת", הנדיקאפ שערים, בעיטות "מתחת".
+import { teamForm, moAdj } from './teamform.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,14 +92,14 @@ const STAT_HE = { g: 'שערים', c: 'קרנות', c1: 'קרנות במחצית
 const fbAll = {};   // כל יחסי fivebet שנקראו (כל השוקים, בלי סינון), לתצוגה באתר
 for (const { G, f } of matched) {
   if ((!process.env.RECS_ALL && f.ts * 1000 < Date.now() + 10 * 60e3) || !f.exp) continue;
-  const E = { ...f.exp }, dist = {};
+  const E = { ...f.exp }, dist = {}, FH = teamForm(f.home.log, true), FA = teamForm(f.away.log, false);   // מה באמת קורה בכל קבוצה: מומנטום, ביצוע בבית/בחוץ, שליטה מול תוצאה
   { const mw = f.character && f.character.mw, fp = mw ? Math.max(mw.h, mw.a) : 0;
     if (fp >= 0.75 && E.c && E.c.h != null) { const homeFav = mw.h >= mw.a, up = 1.5, dn = 1.1; E.c = { ...E.c, h: Math.max(0.5, E.c.h + (homeFav ? up : -dn)), a: Math.max(0.5, E.c.a + (homeFav ? -dn : up)) }; E.c.total = E.c.h + E.c.a; f.__dom = homeFav ? 'h' : 'a'; } } for (const st of ['g', 'c', 'c1', 'sh', 'sot']) if (E[st] && E[st].h != null && E[st].a != null) { const h = nb(E[st].h, PHI[st]), a = nb(E[st].a, PHI[st]); dist[st] = { h, a, t: conv(h, a), e: E[st] }; }
   const LGA = Object.fromEntries(["g", "c", "c1", "sh", "sot"].map(k => [k, E[k] && E[k].lg])), PH = profile(f.home, true, LGA), PA = profile(f.away, false, LGA);
-  const add = (stat, key, label, odds, pm, ps, cat, why) => { if (odds > 0) (fbAll[String(f.id)] = fbAll[String(f.id)] || {})[key] = odds; if (pm == null || !(odds >= 1.2 && odds <= 5)) return; const gap = Math.abs(pm - ps); if (gap > 0.2) return; const sf = styleFit(key, hn(f), an(f), PH, PA); if (sf.block) return; pm = Math.min(0.97, Math.max(0.03, pm + pmFix(key))); let pb = Math.min(0.95, Math.max(0.05, PM_W * pm + (1 - PM_W) * ps + calFix(key) + lgFix(f.lg) + sf.d)); pb = Math.min(ps + 0.1, Math.max(ps - 0.15, pb)); { const xa = EXPERT[String(f.id)] && EXPERT[String(f.id)].adj && EXPERT[String(f.id)].adj[key]; if (xa && typeof xa.d === 'number') pb = Math.min(0.95, Math.max(0.05, pb + 0.04 * Math.max(-3, Math.min(2, xa.d)))); }   // דעת המנתח (data/expert/DATE.json): כל נקודה = 0.04 בסיכוי
+  const add = (stat, key, label, odds, pm, ps, cat, why) => { if (odds > 0) (fbAll[String(f.id)] = fbAll[String(f.id)] || {})[key] = odds; if (pm == null || !(odds >= 1.2 && odds <= 5)) return; const gap = Math.abs(pm - ps); if (gap > 0.2) return; const sf = styleFit(key, hn(f), an(f), PH, PA); if (sf.block) return; const mo = moAdj(FH, FA, key); pm = Math.min(0.97, Math.max(0.03, pm + pmFix(key))); let pb = Math.min(0.95, Math.max(0.05, PM_W * pm + (1 - PM_W) * ps + calFix(key) + lgFix(f.lg) + sf.d + mo.d)); pb = Math.min(ps + 0.1, Math.max(ps - 0.15, pb)); { const xa = EXPERT[String(f.id)] && EXPERT[String(f.id)].adj && EXPERT[String(f.id)].adj[key]; if (xa && typeof xa.d === 'number') pb = Math.min(0.95, Math.max(0.05, pb + 0.04 * Math.max(-3, Math.min(2, xa.d)))); }   // דעת המנתח (data/expert/DATE.json): כל נקודה = 0.04 בסיכוי
     { const kp = key.split('|'), er = empRate(f, stat, kp[1], kp[2], parseFloat(kp[3]), f.home.id, f.away.id); if (er) { const w = Math.min(0.3, er.n / (er.n + 14)); pb = Math.min(0.95, Math.max(0.05, (1 - w) * pb + w * er.p)); } }   // למידת קבוצות: איך הקבוצה באמת התנהגה מול הקו המדויק
     const adj = { 'sh-over': .03, 'sot-over': .02, 'sot-under': .02, 'dc-x2': .03, 'dc-12': .03, 'combo-not-lose-under': .03, 'combo-not-lose-over': .02, 'team-score': .02, 'g-over': .01, 'g-under': -.04, 'c-under': -.06, 'sh-under': -.05, 'hc-g': -.05, 'dc-1x': -.02 }[cat] || 0;
-    cands.push({ f, G, stat, key, label, odds, pm: +pm.toFixed(3), ps: +ps.toFixed(3), pb: +pb.toFixed(3), rank: pb + adj + (stat === 'c' || stat === 'c1' ? -0.05 : 0.02), corner: stat === 'c' || stat === 'c1', cat, why, note: sf.note, sd: sf.d, dist: stat === 'g' ? dist.g : null }); };
+    cands.push({ f, G, stat, key, label, odds, pm: +pm.toFixed(3), ps: +ps.toFixed(3), pb: +pb.toFixed(3), rank: pb + adj + (stat === 'c' || stat === 'c1' ? -0.05 : 0.02), corner: stat === 'c' || stat === 'c1', cat, why, note: [sf.note, mo.note].filter(Boolean).join(' '), sd: sf.d, dist: stat === 'g' ? dist.g : null }); };
   const ahWhy = (name, opp, v, nm) => v > 0 ? `${name} מקבלת יתרון התחלתי של ${v} ${nm}, ולכן ההימור מפסיד רק אם ${opp} מנצחת בהפרש של יותר מ-${v} ${nm}.` : v < 0 ? `${name} צריכה לנצח בהפרש של יותר מ-${-v} ${nm} כדי שההימור יעבור.` : `${name} צריכה לנצח ב${nm} (תיקו = החזר).`;
   const ladders = (stat, L) => {
     const D = dist[stat]; if (!D || !L) return; const e = D.e, nm = STAT_HE[stat];
