@@ -104,7 +104,8 @@ const PAIR_MIN = 0.62, kindOf = c => c.key.split('|')[0];
 const mktId = c => { const p = c.key.split('|'); return p[0] === 'pst' || p[0] === 'ts' ? p.slice(0, 3).join('|') : p.slice(0, 2).join('|'); };
 const totSide = c => { const p = c.key.split('|'); if (p[0] === 'total' || p[0] === 'th') return p[1]; if (/^(q[1-4]|h[12])$/.test(p[0]) && p[1] === 'total') return p[2]; if (p[0] === 'ts') return p[3]; return null; };
 const isPer = c => /^(q[1-4]|h[12])$/.test(c.key.split('|')[0]);
-const okPair = (x, y) => { if (mktId(x) === mktId(y)) return false; if (isPer(x) && isPer(y)) return false; const kx = kindOf(x), ky = kindOf(y); if ([kx, ky].sort().join('+') === 'ml+spread') return false; const sx = totSide(x), sy = totSide(y); if (sx && sy && sx !== sy && kx !== 'pst' && ky !== 'pst') return false; if (kx === 'ts' && ky === 'ts' && x.key.split('|')[1] === y.key.split('|')[1]) return false; if ((kx === 'pst') && (ky === 'pst') && x.key.split('|')[1] === y.key.split('|')[1]) return false; return true; };
+// סך המשחק וסך קבוצה באותו כיוון: כמעט אותו הימור, לא יחד
+const okPair = (x, y) => { if (mktId(x) === mktId(y)) return false; if (isPer(x) && isPer(y)) return false; const kx = kindOf(x), ky = kindOf(y); if ([kx, ky].sort().join('+') === 'ml+spread') return false; const sx = totSide(x), sy = totSide(y); if (sx && sy && sx !== sy && kx !== 'pst' && ky !== 'pst') return false; if (sx && sx === sy && ((kx === 'total' && (ky === 'th' || ky === 'ta')) || (ky === 'total' && (kx === 'th' || kx === 'ta')))) return false; if (kx === 'ts' && ky === 'ts' && x.key.split('|')[1] === y.key.split('|')[1]) return false; if ((kx === 'pst') && (ky === 'pst') && x.key.split('|')[1] === y.key.split('|')[1]) return false; return true; };
 function pickBB(T, exclGames) {
   const byGame = new Map(); for (const c of T) { if (exclGames.has(c.game.id)) continue; (byGame.get(c.game.id) || byGame.set(c.game.id, []).get(c.game.id)).push(c); }
   const opts = [];

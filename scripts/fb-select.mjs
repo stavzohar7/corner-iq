@@ -188,6 +188,10 @@ function pairProb(x, y) {
   if (x.dist && y.dist) { const px = predOf(x.key), py = predOf(y.key); if (px && py) { let p = 0; x.dist.h.forEach((ph, i) => x.dist.a.forEach((pa, j) => { if (px(i, j) && py(i, j)) p += ph * pa; }));
     const mx = Math.max(0.01, x.pm), my = Math.max(0.01, y.pm); return Math.min(0.95, p * (x.pb / mx) * (y.pb / my)); } }
   return x.pb * y.pb; }
+// שני הימורי שערים באותו משחק שאחד כמעט גורר את השני (למשל "מעל 2.5 שערים" ו"יש מנצחת וגם מעל 2.5 שערים") הם אותו הימור פעמיים: היחס עולה מעט והסיכוי כמעט לא יורד. לא באותו טופס.
+const impliedPair = (x, y) => { if (!x.dist || !y.dist) return false; const px = predOf(x.key), py = predOf(y.key); if (!px || !py) return false; let a = 0, b = 0, ab = 0;
+  x.dist.h.forEach((ph, i) => x.dist.a.forEach((pa, j) => { const w = ph * pa, X = px(i, j), Y = py(i, j); if (X) a += w; if (Y) b += w; if (X && Y) ab += w; }));
+  return ab >= 0.9 * Math.min(a, b); };
 function pickGames(pool, avoidGames = new Set(), nGames = 3) {
   // כללי יחס: הימור בודד במשחק לפחות 1.4. שני הימורים באותו משחק: כל אחד לפחות 1.2 ויחד לפחות 1.8.
   for (const min of [0.6, 0.57, 0.54, 0.5]) {
@@ -198,7 +202,7 @@ function pickGames(pool, avoidGames = new Set(), nGames = 3) {
       L.sort((x, y) => y.rank - x.rank);
       let pair = null;
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const x = L[i], y = L[j];
-        if (x.key === y.key || famKey(x) === famKey(y) || Math.min(x.pb, y.pb) < PAIR_MIN || x.odds * y.odds < 1.8) continue;
+        if (x.key === y.key || famKey(x) === famKey(y) || impliedPair(x, y) || Math.min(x.pb, y.pb) < PAIR_MIN || x.odds * y.odds < 1.8) continue;
         const p = pairProb(x, y); if (p < PAIR_JOINT_MIN) continue; if (!pair || p > pair.p) pair = { p, legs: [x, y] }; }
       const single = L.find(c => c.odds >= 1.4);
       if (pair && (!single || pair.legs.some(c => c === single) || pair.p >= single.pb * 0.62)) opts.push({ sc: Math.max(pair.legs[0].pb, pair.legs[1].pb) + 0.04, legs: pair.legs });
@@ -214,7 +218,7 @@ function pickGames(pool, avoidGames = new Set(), nGames = 3) {
 // אותו כיוון באותו משחק (למשל "מתחת ל-2.5 קרנות במחצית" ו"מתחת ל-4.5 קרנות" של אותה קבוצה) הוא הימור כמעט זהה: לא בשני הימורים של אותו משחק ולא בשני טפסים
 const effTok = c => { const [st, p2, p3, p4] = c.key.split('|'), opp = s => s === 'home' ? 'away' : 'home', fam = st === 'c1' ? 'c' : st; if (!['c', 'sot', 'sh', 'g'].includes(fam)) return null; if (p2 === 'ah') { const ln = Number(p4); if (!(Math.abs(ln) >= 1)) return null; return gid(c) + '|' + fam + '|' + (ln < 0 ? p3 : opp(p3)); } if (fam === 'g' || !['home', 'away'].includes(p2)) return null; return gid(c) + '|' + fam + '|' + (p3 === 'over' ? p2 : opp(p2)); };
 const EV_MIN = -0.06, sideOf = c => c.key.split('|')[2];
-const redundant = (x, y) => (!globalThis.__LOOSE && effTok(x) && effTok(x) === effTok(y)) || (x.stat === 'g' && y.stat === 'g' && (grpOf(x) === 'ah' || grpOf(y) === 'ah')) || x.stat === y.stat && x.stat !== 'g' && sideOf(x) === sideOf(y) || (x.stat === 'g' && y.stat === 'g' && famKey(x) === famKey(y)) || (x.stat === 'g' && grpOf(x) === 'total' && grpOf(y) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && grpOf(y) === 'total' && grpOf(x) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && ['home','away'].includes(grpOf(x)) && grpOf(y) === 'total' && sideOf(x) === sideOf(y));
+const redundant = (x, y) => impliedPair(x, y) || (!globalThis.__LOOSE && effTok(x) && effTok(x) === effTok(y)) || (x.stat === 'g' && y.stat === 'g' && (grpOf(x) === 'ah' || grpOf(y) === 'ah')) || x.stat === y.stat && x.stat !== 'g' && sideOf(x) === sideOf(y) || (x.stat === 'g' && y.stat === 'g' && famKey(x) === famKey(y)) || (x.stat === 'g' && grpOf(x) === 'total' && grpOf(y) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && grpOf(y) === 'total' && grpOf(x) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && ['home','away'].includes(grpOf(x)) && grpOf(y) === 'total' && sideOf(x) === sideOf(y));
 // העדפה לפי סוג הימור (הנחיית המשתמש 29.11: פחות קרנות, יותר מנצחת / לא מפסידה / שערים / בעיטות)
 // אופי המשחק קובע אילו הימורים מתאימים: פייבוריטית ברורה (מנצחת / לא מפסידה / שערים שלה), משחק שקול (כפולה לצד החזק יותר), משחק פתוח (מעל שערים) או סגור (מתחת). המשקל לא משנה את הסיכוי, רק את העדיפות בבחירה
 const typePref = c => { const ch = c.f.character, mw = ch && ch.mw; if (!mw || c.stat !== 'g') return 1; const [, grp, side] = c.key.split('|'), fav = Math.max(mw.h, mw.a), favHome = mw.h >= mw.a, o25 = ch.o25;
