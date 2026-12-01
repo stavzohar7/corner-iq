@@ -59,7 +59,8 @@ const wl = (probFn, vals) => { let w = 0, l = 0; for (const [x, p] of vals) { co
 // קבוצות שאין להן מזהה football-data (בעיקר קבוצות קטנות באירופה): שם ב-fivebet באנגלית -> מזהה הקבוצה אצלנו. להוסיף כשיש "לא הותאמו"
 const EXTRA_IDS = { 'bodo glimt': 1978, 'lask linz': 1743, 'slovan bratislava': 2112,
   // הליגה הלאומית (ישראל) וליגת העל
-  'hapoel acre': 581, 'maccabi herzliya': 568, 'maccabi ahinazareth': 577, 'sc kiryat yam': 71360, 'maccabi bnei raina': 45617, 'maccabi kiryat gat': 7954, 'maccabi kabilio jaffa': 671, 'kfar kasem': 7959, 'hapoel rishon lezion': 578, 'ironi modiin': 7871 };
+  'hapoel acre': 581, 'maccabi herzliya': 568, 'maccabi ahinazareth': 577, 'sc kiryat yam': 71360, 'maccabi bnei raina': 45617, 'maccabi kiryat gat': 7954, 'maccabi kabilio jaffa': 671, 'kfar kasem': 7959, 'hapoel rishon lezion': 578, 'ironi modiin': 7871,
+  'portugalete': 198, 'deportivo la coruna': 148, 'zamora': 185, 'valladolid': 141 };
 const bySig = new Map();
 for (const f of day.fixtures) bySig.set(String(f.home.id) + '|' + String(f.away.id), f);
 const unmatched = [], matched = [];
