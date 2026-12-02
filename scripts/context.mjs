@@ -27,6 +27,7 @@ const ALIAS = {
   'olympiacos': 'olympiakos', 'olympiakos piraeus': 'olympiakos', 'paok': 'paok', 'aek athens': 'aek', 'panathinaikos': 'panathinaikos',
   'galatasaray': 'galatasaray', 'fenerbahce': 'fenerbahce', 'besiktas': 'besiktas', 'celtic': 'celtic', 'rangers': 'rangers',
   'wolverhampton wandearers': 'wolves', 'swansea city': 'swansea', 'west bromwich': 'west brom', 'west ham utd': 'west ham', 'wolverhampton wanderers': 'wolves',
+  'deportivo a coruna': 'la coruna', 'deportivo la coruna': 'la coruna',
   'maccabi tel aviv': 'maccabi tel aviv', 'hapoel beer sheva': 'hapoel beer sheva', 'maccabi haifa': 'maccabi haifa',
   'hapoel ironi k-sh': 'kiryat shmona', 'hapoel petach tikva': 'hapoel petah tikva',
 };
