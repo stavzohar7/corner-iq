@@ -33,13 +33,6 @@ const resolveAny = buildResolver(readJson(path.join(ROOT, 'data', 'cache', 'matc
 // כיול מהתוצאות האמיתיות שלנו (data/knowledge/calibration.json): לכל סוג הימור, כמה פעמים עבר מול כמה שהמודל צפה.
 // תיקון הסיכוי לפי ההפרש, מוקטן כשיש מעט דוגמאות. סוג שאין עליו היסטוריה מקבל הורדה קטנה ("לא הוכח").
 let CAL = {}; try { CAL = readJson(path.join(ROOT, 'data', 'knowledge', 'calibration.json')).sports.f.kinds || {}; } catch (e) {}
-// תיקון לפי מה שקרה בפועל להימורים שהמלצנו (data/betlog.json): לכל סוג, שיעור הצלחה בפועל פחות מה שהמחיר של fivebet רומז (0.95/יחס).
-// סוג שעבר יותר ממה שהמחיר רומז מקבל תוספת, סוג שנפל מקבל הורדה; מוקטן כשיש מעט דוגמאות. סוג בלי היסטוריה: הורדה קטנה ("לא הוכח").
-const REAL = (() => { const by = {}; try { for (const x of readJson(path.join(ROOT, 'data', 'betlog.json')).bets) { if (x.sp !== 'f' || (x.r !== 'w' && x.r !== 'l') || !(x.o > 1)) continue; const k = x.k.split('|').slice(0, 3).join('|'), v = by[k] || (by[k] = { n: 0, w: 0, imp: 0 }); v.n++; if (x.r === 'w') v.w++; v.imp += 0.95 / x.o; } } catch (e) {} return by; })();
-const calFix = key => { const K = REAL[key.split('|').slice(0, 3).join('|')]; if (!K || K.n < 3) return -0.03; return Math.max(-0.2, Math.min(0.08, (K.w - K.imp) / K.n * K.n / (K.n + 10))); };
-// תיקון לפי הליגה: ליגה שבה ההימורים שלנו עברו פחות ממה שהמחיר רמז (למשל בונדסליגה, ליגה לאומית) מקבלת הורדה קטנה, וליגה שעברה יותר מקבלת תוספת קטנה
-const REAL_LG = (() => { const by = {}; try { for (const x of readJson(path.join(ROOT, 'data', 'betlog.json')).bets) { if (x.sp !== 'f' || (x.r !== 'w' && x.r !== 'l') || !(x.o > 1) || !x.lg) continue; const v = by[x.lg] || (by[x.lg] = { n: 0, w: 0, imp: 0 }); v.n++; if (x.r === 'w') v.w++; v.imp += 0.95 / x.o; } } catch (e) {} return by; })();
-const lgFix = lg => { const K = REAL_LG[Number(lg)]; if (!K || K.n < 8) return 0; return Math.max(-0.08, Math.min(0.04, (K.w - K.imp) / (K.n + 12))); };
 
 // ---------- התפלגויות ----------
 const PHI = { g: 1.15, c: 1.45, c1: 1.4, sh: 1.5, sot: 1.4 };
@@ -49,7 +42,9 @@ const conv = (a, b) => { const o = Array(a.length + b.length - 1).fill(0); a.for
 const fair2 = (a, b) => (1 / a) / (1 / a + 1 / b);
 const MARGIN = 1.07;
 // משקל המודל מול מחיר השוק בסיכוי הסופי. בדיקה על 181 הימורים שנגמרו: הסיכוי שהמודל טען (בממוצע 0.8) מול מה שעבר בפועל (0.65) הראה ביטחון יתר, והמחיר של fivebet חזה טוב יותר. לכן השוק מקבל את רוב המשקל.
-const PM_W = 0.35;
+// 3.12: בדיקה על 39 אלף שוקים של fivebet מ-277 משחקים (scripts/market-backtest.mjs): ההימורים שבחרנו הפסידו לא פחות מבחירה אקראית באותו יחס,
+// ותיקונים לפי סוג הימור או ליגה שנלמדו מהעבר לא ניבאו כלום קדימה. לכן הוסרו, והמחיר של fivebet מקבל כמעט את כל המשקל.
+const PM_W = 0.2;
 // תיקון הצפי של המודל עצמו לפי כל השווקים שנגמרו (calibration.json): סוג שהמודל העריך ביתר מורידים, סוג שהעריך בחסר מעלים
 const pmFix = key => { const K = CAL[key.split('|').slice(0, 3).join('|')]; return K && K.n >= 8 ? Math.max(-0.2, Math.min(0.1, (K.hit - K.expected) * K.n / (K.n + 15))) : 0; };
 // מנצחת / מפסידה / החזר (קו שלם)
@@ -99,7 +94,7 @@ for (const { G, f } of matched) {
   { const mw = f.character && f.character.mw, fp = mw ? Math.max(mw.h, mw.a) : 0;
     if (fp >= 0.75 && E.c && E.c.h != null) { const homeFav = mw.h >= mw.a, up = 1.5, dn = 1.1; E.c = { ...E.c, h: Math.max(0.5, E.c.h + (homeFav ? up : -dn)), a: Math.max(0.5, E.c.a + (homeFav ? -dn : up)) }; E.c.total = E.c.h + E.c.a; f.__dom = homeFav ? 'h' : 'a'; } } for (const st of ['g', 'c', 'c1', 'sh', 'sot']) if (E[st] && E[st].h != null && E[st].a != null) { const h = nb(E[st].h, PHI[st]), a = nb(E[st].a, PHI[st]); dist[st] = { h, a, t: conv(h, a), e: E[st] }; }
   const LGA = Object.fromEntries(["g", "c", "c1", "sh", "sot"].map(k => [k, E[k] && E[k].lg])), PH = profile(f.home, true, LGA), PA = profile(f.away, false, LGA);
-  const add = (stat, key, label, odds, pm, ps, cat, why) => { if (odds > 0) (fbAll[String(f.id)] = fbAll[String(f.id)] || {})[key] = odds; if (pm == null || !(odds >= 1.2 && odds <= 5)) return; const gap = Math.abs(pm - ps); if (gap > 0.2) return; const sf = styleFit(key, hn(f), an(f), PH, PA); if (sf.block) return; const mo = moAdj(FH, FA, key, SPH || SPA ? { H: SPH, A: SPA } : null); pm = Math.min(0.97, Math.max(0.03, pm + pmFix(key))); let pb = Math.min(0.95, Math.max(0.05, PM_W * pm + (1 - PM_W) * ps + calFix(key) + lgFix(f.lg) + sf.d + mo.d)); pb = Math.min(ps + 0.1, Math.max(ps - 0.15, pb)); { const xa = EXPERT[String(f.id)] && EXPERT[String(f.id)].adj && EXPERT[String(f.id)].adj[key]; if (xa && typeof xa.d === 'number') pb = Math.min(0.95, Math.max(0.05, pb + 0.04 * Math.max(-3, Math.min(2, xa.d)))); }   // דעת המנתח (data/expert/DATE.json): כל נקודה = 0.04 בסיכוי
+  const add = (stat, key, label, odds, pm, ps, cat, why) => { if (odds > 0) (fbAll[String(f.id)] = fbAll[String(f.id)] || {})[key] = odds; if (pm == null || !(odds >= 1.2 && odds <= 5)) return; const gap = Math.abs(pm - ps); if (gap > 0.2) return; const sf = styleFit(key, hn(f), an(f), PH, PA); if (sf.block) return; const mo = moAdj(FH, FA, key, SPH || SPA ? { H: SPH, A: SPA } : null); pm = Math.min(0.97, Math.max(0.03, pm + pmFix(key))); let pb = Math.min(0.95, Math.max(0.05, PM_W * pm + (1 - PM_W) * ps + 0.5 * (sf.d + mo.d))); pb = Math.min(ps + 0.05, Math.max(ps - 0.08, pb)); { const xa = EXPERT[String(f.id)] && EXPERT[String(f.id)].adj && EXPERT[String(f.id)].adj[key]; if (xa && typeof xa.d === 'number') pb = Math.min(0.95, Math.max(0.05, pb + 0.04 * Math.max(-3, Math.min(2, xa.d)))); }   // דעת המנתח (data/expert/DATE.json): כל נקודה = 0.04 בסיכוי
     { const kp = key.split('|'), er = empRate(f, stat, kp[1], kp[2], parseFloat(kp[3]), f.home.id, f.away.id); if (er) { const w = Math.min(0.3, er.n / (er.n + 14)); pb = Math.min(0.95, Math.max(0.05, (1 - w) * pb + w * er.p)); } }   // למידת קבוצות: איך הקבוצה באמת התנהגה מול הקו המדויק
     const adj = { 'sh-over': .03, 'sot-over': .02, 'sot-under': .02, 'dc-x2': .03, 'dc-12': .03, 'combo-not-lose-under': .03, 'combo-not-lose-over': .02, 'team-score': .02, 'g-over': .01, 'g-under': -.04, 'c-under': -.06, 'sh-under': -.05, 'hc-g': -.05, 'dc-1x': -.02 }[cat] || 0;
     cands.push({ f, G, stat, key, label, odds, pm: +pm.toFixed(3), ps: +ps.toFixed(3), pb: +pb.toFixed(3), rank: pb + adj + (stat === 'c' || stat === 'c1' ? -0.05 : 0.02), corner: stat === 'c' || stat === 'c1', cat, why, note: [sf.note, mo.note].filter(Boolean).join(' '), sd: sf.d, dist: stat === 'g' ? dist.g : null }); };
@@ -225,7 +220,7 @@ function pickGames(pool, avoidGames = new Set(), nGames = 3) {
 // טופס עם יחס כולל 3 לפחות (יעד 4-5): לכל משחק אפשרות של הימור בודד או זוג, ובוחרים את השילוב החזק ביותר שמגיע לטווח
 // אותו כיוון באותו משחק (למשל "מתחת ל-2.5 קרנות במחצית" ו"מתחת ל-4.5 קרנות" של אותה קבוצה) הוא הימור כמעט זהה: לא בשני הימורים של אותו משחק ולא בשני טפסים
 const effTok = c => { const [st, p2, p3, p4] = c.key.split('|'), opp = s => s === 'home' ? 'away' : 'home', fam = st === 'c1' ? 'c' : st; if (!['c', 'sot', 'sh', 'g'].includes(fam)) return null; if (p2 === 'ah') { const ln = Number(p4); if (!(Math.abs(ln) >= 1)) return null; return gid(c) + '|' + fam + '|' + (ln < 0 ? p3 : opp(p3)); } if (fam === 'g' || !['home', 'away'].includes(p2)) return null; return gid(c) + '|' + fam + '|' + (p3 === 'over' ? p2 : opp(p2)); };
-const EV_MIN = 0, sideOf = c => c.key.split('|')[2];
+const EV_MIN = -0.065, sideOf = c => c.key.split('|')[2];
 const redundant = (x, y) => impliedPair(x, y) || (!globalThis.__LOOSE && effTok(x) && effTok(x) === effTok(y)) || (x.stat === 'g' && y.stat === 'g' && (grpOf(x) === 'ah' || grpOf(y) === 'ah')) || x.stat === y.stat && x.stat !== 'g' && sideOf(x) === sideOf(y) || (x.stat === 'g' && y.stat === 'g' && famKey(x) === famKey(y)) || (x.stat === 'g' && grpOf(x) === 'total' && grpOf(y) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && grpOf(y) === 'total' && grpOf(x) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && ['home','away'].includes(grpOf(x)) && grpOf(y) === 'total' && sideOf(x) === sideOf(y));
 // העדפה לפי סוג הימור (הנחיית המשתמש 29.11: פחות קרנות, יותר מנצחת / לא מפסידה / שערים / בעיטות)
 // אופי המשחק קובע אילו הימורים מתאימים: פייבוריטית ברורה (מנצחת / לא מפסידה / שערים שלה), משחק שקול (כפולה לצד החזק יותר), משחק פתוח (מעל שערים) או סגור (מתחת). המשקל לא משנה את הסיכוי, רק את העדיפות בבחירה
@@ -260,7 +255,8 @@ function gameOptions(pool, min) {
 }
 const riskFam = c => { const p = c.key.split('|'); if (p[2] === 'over' || (p[0] === 'sh' || p[0] === 'sot') && p[2] === 'over') return p[0] + '-over'; if (p[2] === 'under') return p[0] + '-under'; return null; };
 // קודם בלי שני הימורים בכיוון זהה באותו משחק; רק אם אי אפשר להגיע ליחס 3 (למשל שני משחקים בלבד), מתירים אותם
-function bandPick(...a) { for (const cap of (globalThis.__CAPS || [1, 2, 99])) { globalThis.__CCAP = cap; try { const L = bandPickChain(...a); if (L.length) return L; } finally { globalThis.__CCAP = 0; } } return []; }   // קודם לכל היותר הימור קרנות אחד בטופס, אחר כך שניים, ורק אם אי אפשר אחרת בלי הגבלה
+function bandPick(...a) { for (const ml of [3, 4, 99]) { globalThis.__MAXLEGS = ml; const L = bandPickCaps(...a); globalThis.__MAXLEGS = 0; if (L.length) return L; } return []; }   // טופס של עד 3 הימורים; 4 ויותר רק אם אי אפשר אחרת
+function bandPickCaps(...a) { for (const cap of (globalThis.__CAPS || [1, 2, 99])) { globalThis.__CCAP = cap; try { const L = bandPickChain(...a); if (L.length) return L; } finally { globalThis.__CCAP = 0; } } return []; }   // קודם לכל היותר הימור קרנות אחד בטופס, אחר כך שניים, ורק אם אי אפשר אחרת בלי הגבלה
 function bandPickChain(...a) { let L = bandPick0(...a); if (!L.length) { globalThis.__LOOSE = true; try { L = bandPick0(...a); if (!L.length) { globalThis.__TRIPLE = true; L = bandPick0(...a); } if (!L.length) { globalThis.__EVLOW = true; L = bandPick0(...a); } } finally { globalThis.__LOOSE = false; globalThis.__TRIPLE = false; globalThis.__EVLOW = false; } } return L; }
 function bandPick0(pool, avoidGames = new Set(), maxGames = 4, minG = 2) {
   pool = pool.filter(c => !avoidGames.has(gid(c)));
@@ -268,9 +264,9 @@ function bandPick0(pool, avoidGames = new Set(), maxGames = 4, minG = 2) {
     const G = gameOptions(pool, min); if (G.length < minG) continue;
     let best = null;
     const rec = (i, pick, tot, n) => {
-      if (i === G.length) { if (n >= minG && tot >= (globalThis.__BMIN || BAND_MIN)) { const sc = pick.reduce((s, o) => s + Math.log(o.pw || o.pj), 0) - 0.01 * Math.max(0, n - 4) + (globalThis.__COVER || 0) * n; if (!best || sc > best.sc) best = { sc, pick: pick.slice(), tot }; } return; }
+      if (i === G.length) { if (n >= minG && tot >= (globalThis.__BMIN || BAND_MIN)) { const sc = pick.reduce((s, o) => s + Math.log(o.pw || o.pj), 0) - 0.06 * pick.reduce((t, q) => t + q.legs.length, 0) + (globalThis.__COVER || 0) * n; if (!best || sc > best.sc) best = { sc, pick: pick.slice(), tot }; } return; }
       rec(i + 1, pick, tot, n);
-      if (n < maxGames) for (const o of G[i].ch) { if (pick.reduce((t, q) => t + q.legs.filter(l => l.corner).length, 0) + o.legs.filter(l => l.corner).length > (globalThis.__CCAP || 99)) continue; const fam = o.legs.map(riskFam).filter(Boolean), cnt = {}; for (const q of pick) for (const l of q.legs) { const r = riskFam(l); if (r) cnt[r] = (cnt[r] || 0) + 1; }
+      if (n < maxGames) for (const o of G[i].ch) { if (!globalThis.__BMIN && pick.reduce((t, q) => t + q.legs.length, 0) + o.legs.length > (globalThis.__MAXLEGS || 99)) continue; if (pick.reduce((t, q) => t + q.legs.filter(l => l.corner).length, 0) + o.legs.filter(l => l.corner).length > (globalThis.__CCAP || 99)) continue; const fam = o.legs.map(riskFam).filter(Boolean), cnt = {}; for (const q of pick) for (const l of q.legs) { const r = riskFam(l); if (r) cnt[r] = (cnt[r] || 0) + 1; }
         if (fam.some(x => (cnt[x] || 0) + fam.filter(y => y === x).length > 1)) continue;   // לא יותר מהימור אחד מאותה משפחה מתואמת בטופס (למשל מעל קרנות)
         pick.push(o); rec(i + 1, pick, tot * o.o, n + 1); pick.pop(); }
     };
@@ -287,7 +283,7 @@ const SLOTS = [{ from: 19 * 60 + 15, to: 20 * 60 + 15, label: '19:45' }, { from:
 const isMain = c => MAIN && Number(c.f.lg) === MAIN.lg, lateMain = c => isMain(c) && ilMin(c.f.ts) >= SLOTS[1].from;
 const mainPool = !cupDay ? cands : (cands.filter(lateMain).length >= 6 ? cands.filter(lateMain) : cands.filter(isMain));
 // הטופס החזק והשני: רק הימורים שהסיכוי שלנו מכסה את המחיר (שווי לא שלילי). הימור ביחס נמוך שנבחר רק לפי סטטיסטיקה, בלי שהסיכוי מצדיק את היחס, לא נכנס אליהם
-const bandPickStrict = (pool, avoid) => { for (const fl of [0, -0.03]) { globalThis.__EVFLOOR = fl; try { const L = bandPick(pool, avoid); if (L.length) return L; } finally { globalThis.__EVFLOOR = null; } } return []; };
+const bandPickStrict = (pool, avoid) => { for (const fl of [-0.045, -0.065]) { globalThis.__EVFLOOR = fl; try { const L = bandPick(pool, avoid); if (L.length) return L; } finally { globalThis.__EVFLOOR = null; } } return []; };
 let strong = bandPickStrict(mainPool);
 if (strong.length) { spec.strong.f = strong.map(toLeg); seen.add(sigOf(strong)); }
 const strongGames = new Set(strong.map(gid));
