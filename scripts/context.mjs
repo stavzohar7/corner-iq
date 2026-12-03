@@ -16,7 +16,7 @@ const ALIAS = {
   'paris saint germain': 'paris sg', 'paris saint germain fc': 'paris sg', 'psg': 'paris sg', 'borac banja luka': 'borac banjaluka', 'univ craiova': 'cs universitatea craiova', 'fc nordsjalland': 'fc nordsjælland', 'heart of midlothian': 'hearts', 'sint truidense': 'st truiden', 'sint truiden': 'st truiden', 'stvv': 'st truiden', 'sparta prague': 'sparta praha', 'slavia prague': 'slavia praha', 'sabah baku': 'sabah', 'inter m': 'inter milan', 'brugge': 'club brugge', 'viking fc': 'viking',
   'manchester city': 'man city', 'manchester united': 'man united', 'nottingham forest': 'nott m forest', 'wolverhampton wanderers': 'wolves',
   'brighton hove albion': 'brighton', 'sheffield wednesday': 'sheffield weds', 'west bromwich albion': 'west brom', 'queens park rangers': 'qpr',
-  'atletico madrid': 'ath madrid', 'athletic club': 'ath bilbao', 'real sociedad': 'sociedad', 'celta vigo': 'celta', 'rayo vallecano': 'vallecano',
+  'atletico madrid': 'ath madrid', 'athletic club': 'ath bilbao', 'athletic bilbao': 'ath bilbao', 'athletic club bilbao': 'ath bilbao', 'real sociedad': 'sociedad', 'celta vigo': 'celta', 'rayo vallecano': 'vallecano',
   'real betis': 'betis', 'espanyol': 'espanol', 'deportivo alaves': 'alaves', 'ac milan': 'milan', 'hellas verona': 'verona', 'internazionale': 'inter',
   'borussia dortmund': 'dortmund', 'borussia monchengladbach': 'm gladbach', 'bayer leverkusen': 'leverkusen', 'eintracht frankfurt': 'ein frankfurt',
   'vfb stuttgart': 'stuttgart', 'hamburger sv': 'hamburg', 'st pauli': 'st pauli', 'fortuna dusseldorf': 'fortuna dusseldorf', 'hertha berlin': 'hertha',
