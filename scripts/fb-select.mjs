@@ -23,7 +23,7 @@ const dir = path.join(ROOT, 'data', 'cache', 'siteodds');
 // כל קבצי fb-*.json (קובץ לליגה, יכול להכיל כמה ימים). לכל משחק יש date בפורמט DD.MM: לוקחים רק את התאריך המבוקש, ובכפילות (אותו gid בכמה קבצים) הקובץ החדש יותר מנצח
 const DDMM = date.slice(8, 10) + '.' + date.slice(5, 7);
 const files = fs.readdirSync(dir).filter(f => /^fb-\d{4}-\d{2}-\d{2}.*\.json$/.test(f)).sort((x, y) => fs.statSync(path.join(dir, x)).mtimeMs - fs.statSync(path.join(dir, y)).mtimeMs);
-const byGid = new Map(); for (const f of files) for (const g of readJson(path.join(dir, f))) if (!g.date || g.date === DDMM) byGid.set(g.gid || (g.h + g.a), g);
+const byGid = new Map(); for (const f of files) for (const g of readJson(path.join(dir, f))) if (!g.date || g.date === DDMM) { const k = g.gid || (g.h + g.a), prev = byGid.get(k); if (prev) for (const st of ['sh', 'sot']) if (!g[st] && prev[st]) g[st] = prev[st]; byGid.set(k, g); }   // 6.12: קריאה חדשה שלא קיבלה את טאב הבעיטות לא מוחקת בעיטות שנקראו קודם
 const games = [...byGid.values()];
 if (!games.length) { console.error('אין משחקי ' + DDMM + ' בקבצי fb-*.json ב-data/cache/siteodds'); process.exit(1); }
 const day = readJson(path.join(ROOT, 'data', 'days', `${date}.json`));
@@ -167,7 +167,7 @@ function whyOf(c) {
   return out.slice(0, 4).join(' ');
 }
 const toLeg = c => ({ sport: 'f', id: c.f.id, key: c.key, label: c.label, odds: c.odds, score: (pb => pb >= 0.8 ? 10 : pb >= 0.74 ? 9 : pb >= 0.69 ? 8 : pb >= 0.62 ? 7 : 6)(c.pb), fb: c.G.url, p: c.pb, ev: +(c.pb * c.odds - 1).toFixed(3), why: whyOf(c) });
-if (process.env.FB_DUMP) fs.writeFileSync(path.join(ROOT, 'data', 'cache', 'fb-cands-' + date + '.json'), JSON.stringify(cands.filter(c => c.pb >= 0.55).map(c => toLeg(c)), null, 1));
+if (process.env.FB_DUMP) fs.writeFileSync(path.join(ROOT, 'data', 'cache', 'fb-cands-' + date + '.json'), JSON.stringify(cands.filter(c => c.pb >= 0.55 || c.stat === "sh" || c.stat === "sot").map(c => toLeg(c)), null, 1));
 if (process.env.FB_DEBUG) { const m = {}; for (const c of cands) { const k = c.f.home.name + '-' + c.f.away.name; (m[k] = m[k] || []).push(c); } for (const [k, L] of Object.entries(m)) if (new RegExp(process.env.FB_DEBUG === '1' ? 'XXXX' : process.env.FB_DEBUG).test(k)) console.log(k, L.length, 'pb>=.6:', L.filter(c => c.pb >= 0.6).length, L.filter(c => c.pb >= 0.55 && c.odds >= 1.2).sort((x, y) => y.pb - x.pb).slice(0, 14).map(c => c.label + '@' + c.odds + ' pb' + c.pb + ' ev' + (c.pb * c.odds - 1).toFixed(2)).join(' ; ')); }
 const total = L => Math.round(L.reduce((p, c) => p * c.odds, 1) * 100) / 100;
 console.log('FX', [...new Map(matched.map(m => [String(m.f.id), m.f])).values()].sort((a, b) => a.ts - b.ts).map(f => hhmm(ilMin(f.ts)) + ' ' + f.home.name + '–' + f.away.name).join(' | '));
@@ -240,7 +240,7 @@ const PREF = c => (c.corner ? 0.35 : (['sh', 'sot'].includes(c.stat) ? 1.25 : ['
 const BAND_MIN = 3, BAND_MAX = 5.3, BAND_MID = 4.4;
 function gameOptions(pool, min) {
   const byGame = new Map();
-  for (const c of pool.filter(c => c.pb >= (c.key.split('|')[1] === '1x2' ? min - 0.06 : min) && c.pb * c.odds - 1 >= (globalThis.__EVFLOOR != null ? globalThis.__EVFLOOR : globalThis.__EVLOW ? -0.2 : EV_MIN))) (byGame.get(gid(c)) || byGame.set(gid(c), []).get(gid(c))).push(c);
+  for (const c of pool.filter(c => c.pb >= (c.key.split('|')[1] === '1x2' ? min - 0.06 : min) && c.pb * c.odds - 1 >= (globalThis.__EVFLOOR != null ? globalThis.__EVFLOOR : globalThis.__EVLOW ? -0.2 : EV_MIN) - (c.stat === 'sh' || c.stat === 'sot' ? 0.025 : 0))) (byGame.get(gid(c)) || byGame.set(gid(c), []).get(gid(c))).push(c);
   const res = [];
   for (const L of byGame.values()) {
     L.sort((x, y) => y.rank - x.rank);
