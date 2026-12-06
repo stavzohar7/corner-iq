@@ -713,6 +713,7 @@ function ourBetsCard(f) {
   return '<div class="card ourBets"><h4>🎯 ההימורים שלנו במשחק</h4>' + R.map(r => { const rr = recRes(r, f);
     return '<div class="ob' + (rr ? ' fin-' + rr : '') + '"><div class="obTop"><span class="score ' + scoreCls(r.sc) + '">' + r.sc + '</span><b class="obLbl">' + (rr ? RIC[rr] + ' ' : '') + esc(r.label) + '</b><span class="oddsTag">fivebet <bdi dir="ltr">' + r.odds.toFixed(2) + '</bdi></span></div>' + (r.why ? '<p class="obWhy">' + esc(cl(r.why)) + '</p>' : '') + '</div>'; }).join('') + '</div>';
 }
+function repCard(f) { return f.report && f.report.sections ? '<div class="card reportCard"><h4>📑 דוח מלא על המשחק</h4><p class="repHead"><b>' + esc(f.report.head) + '</b></p>' + f.report.sections.map(sc => '<h5>' + esc(sc.t) + '</h5>' + sc.p.map(p => '<p>' + esc(cleanTxt(p)) + '</p>').join('')).join('') + '</div>' : ''; }
 function renderMatch(i) {
   const f = state.day.fixtures[i], lg = leagueOf(f.lg), ch = f.character || {};
   let html = '<div class="mbar"><button class="btn" onclick="goTab(state.tab)">← חזרה</button><span class="muted">' + esc(lg.he) + (heRound(f.round) ? ' · ' + heRound(f.round) : '') + '</span></div>' +
@@ -731,7 +732,7 @@ function renderMatch(i) {
       if (M.goals) rows.push(row('⚽', 'כמה שערים?', 'כ-' + (M.goals.line + (M.goals.pOver - 0.5) * 2).toFixed(1), 'קו ' + M.goals.line));
       if (M.corners) rows.push(row('🚩', 'כמה קרנות?', 'כ-' + (M.corners.line + (M.corners.pOver - 0.5) * 2).toFixed(1), 'קו ' + M.corners.line));
       html += '<div class="card"><h4>📊 מה השוק (Bet365) מצפה</h4>' + rows.join('') + '<p class="muted" style="margin:8px 0 0">זו ההערכה של Bet365, לא שלנו.</p></div>'; }
-    $('#view-match').innerHTML = html; return;
+    html += repCard(f); $('#view-match').innerHTML = html; return;
   }
   html += ourBetsCard(f);
   const picks = f.picks.map(k => f.markets[k]), exStart = html.length;
