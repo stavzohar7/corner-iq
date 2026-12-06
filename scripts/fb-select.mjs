@@ -101,7 +101,7 @@ for (const { G, f } of matched) {
   const add = (stat, key, label, odds, pm, ps, cat, why) => { if (odds > 0) (fbAll[String(f.id)] = fbAll[String(f.id)] || {})[key] = odds; if (pm == null || !(odds >= 1.2 && odds <= 5)) return; const gap = Math.abs(pm - ps); if (gap > 0.2) return; { const mr = MKT_ROI(key); if (mr != null) ps = (1 + mr) / odds; } const sf = styleFit(key, hn(f), an(f), PH, PA); if (sf.block) return; const mo = moAdj(FH, FA, key, SPH || SPA ? { H: SPH, A: SPA } : null); pm = Math.min(0.97, Math.max(0.03, pm + pmFix(key))); let pb = Math.min(0.95, Math.max(0.05, PM_W * pm + (1 - PM_W) * ps + 0.5 * (sf.d + mo.d))); pb = Math.min(ps + 0.05, Math.max(ps - 0.08, pb)); { const xa = EXPERT[String(f.id)] && EXPERT[String(f.id)].adj && EXPERT[String(f.id)].adj[key]; if (xa && typeof xa.d === 'number') pb = Math.min(0.95, Math.max(0.05, pb + 0.04 * Math.max(-3, Math.min(2, xa.d)))); }   // דעת המנתח (data/expert/DATE.json): כל נקודה = 0.04 בסיכוי
     { const kp = key.split('|'), er = empRate(f, stat, kp[1], kp[2], parseFloat(kp[3]), f.home.id, f.away.id); if (er) { const w = Math.min(0.3, er.n / (er.n + 14)); pb = Math.min(0.95, Math.max(0.05, (1 - w) * pb + w * er.p)); } }   // למידת קבוצות: איך הקבוצה באמת התנהגה מול הקו המדויק
     const adj = { 'sh-over': .03, 'sot-over': .02, 'sot-under': .02, 'dc-x2': .03, 'dc-12': .03, 'combo-not-lose-under': .03, 'combo-not-lose-over': .02, 'team-score': .02, 'g-over': .01, 'g-under': -.04, 'c-under': -.06, 'sh-under': -.05, 'hc-g': -.05, 'dc-1x': -.02 }[cat] || 0;
-    cands.push({ f, G, stat, key, label, odds, pm: +pm.toFixed(3), ps: +ps.toFixed(3), pb: +pb.toFixed(3), rank: pb + adj + (stat === 'c' || stat === 'c1' ? -0.05 : 0.02), corner: stat === 'c' || stat === 'c1', cat, why, note: [sf.note, mo.note].filter(Boolean).join(' '), sd: sf.d, dist: stat === 'g' ? dist.g : null }); };
+    cands.push({ f, G, stat, key, label, odds, pm: +pm.toFixed(3), ps: +ps.toFixed(3), pb: +pb.toFixed(3), rank: pb + adj + (stat === 'c' || stat === 'c1' ? -0.1 : (stat === 'sh' || stat === 'sot') ? 0.04 : 0.02), corner: stat === 'c' || stat === 'c1', cat, why, note: [sf.note, mo.note].filter(Boolean).join(' '), sd: sf.d, dist: stat === 'g' ? dist.g : null }); };
   const ahWhy = (name, opp, v, nm) => v > 0 ? `${name} מקבלת יתרון התחלתי של ${v} ${nm}, ולכן ההימור מפסיד רק אם ${opp} מנצחת בהפרש של יותר מ-${v} ${nm}.` : v < 0 ? `${name} צריכה לנצח בהפרש של יותר מ-${-v} ${nm} כדי שההימור יעבור.` : `${name} צריכה לנצח ב${nm} (תיקו = החזר).`;
   const ladders = (stat, L) => {
     const D = dist[stat]; if (!D || !L) return; const e = D.e, nm = STAT_HE[stat];
@@ -236,7 +236,7 @@ const typePref = c => { const ch = c.f.character, mw = ch && ch.mw; if (!mw || c
   if (grp === 'btts' && o25 != null) return side === 'yes' ? (o25 >= 0.62 ? 1.08 : 0.9) : (o25 <= 0.45 ? 1.05 : 0.9);
   return 1; };
 for (const c of cands) c.rank += 0.1 * Math.log(typePref(c));   // גם סדר ההימורים בתוך משחק לפי אופי המשחק
-const PREF = c => (c.corner ? 0.65 : (['res', 'dc-1x', 'dc-x2', 'dc-12'].includes(c.cat) || c.key.split('|')[1] === '1x2' || c.key.split('|')[1] === 'dc') ? 1.12 : 1) * typePref(c);
+const PREF = c => (c.corner ? 0.35 : (['sh', 'sot'].includes(c.stat) ? 1.25 : ['res', 'dc-1x', 'dc-x2', 'dc-12'].includes(c.cat) || c.key.split('|')[1] === '1x2' || c.key.split('|')[1] === 'dc' ? 1.2 : 1.05)) * typePref(c);   // 6.12 (משתמש): מעט קרנות; יותר שערים, מנצחת/לא מפסידה ובעיטות (בעיטות ובעיטות למסגרת: של שתי הקבוצות יחד ושל כל אחת לבד)
 const BAND_MIN = 3, BAND_MAX = 5.3, BAND_MID = 4.4;
 function gameOptions(pool, min) {
   const byGame = new Map();
@@ -260,7 +260,7 @@ function gameOptions(pool, min) {
 const riskFam = c => { const p = c.key.split('|'); if (p[2] === 'over' || (p[0] === 'sh' || p[0] === 'sot') && p[2] === 'over') return p[0] + '-over'; if (p[2] === 'under') return p[0] + '-under'; return null; };
 // קודם בלי שני הימורים בכיוון זהה באותו משחק; רק אם אי אפשר להגיע ליחס 3 (למשל שני משחקים בלבד), מתירים אותם
 function bandPick(...a) { for (const ml of [3, 4, 99]) { globalThis.__MAXLEGS = ml; const L = bandPickCaps(...a); globalThis.__MAXLEGS = 0; if (L.length) return L; } return []; }   // טופס של עד 3 הימורים; 4 ויותר רק אם אי אפשר אחרת
-function bandPickCaps(...a) { for (const cap of (globalThis.__CAPS || [1, 2, 99])) { globalThis.__CCAP = cap; try { const L = bandPickChain(...a); if (L.length) return L; } finally { globalThis.__CCAP = 0; } } return []; }   // קודם לכל היותר הימור קרנות אחד בטופס, אחר כך שניים, ורק אם אי אפשר אחרת בלי הגבלה
+function bandPickCaps(...a) { for (const cap of (globalThis.__CAPS || [0.5, 1, 99])) { globalThis.__CCAP = cap; try { const L = bandPickChain(...a); if (L.length) return L; } finally { globalThis.__CCAP = 0; } } return []; }   // קודם לכל היותר הימור קרנות אחד בטופס, אחר כך שניים, ורק אם אי אפשר אחרת בלי הגבלה
 function bandPickChain(...a) { let L = bandPick0(...a); if (!L.length) { globalThis.__LOOSE = true; try { L = bandPick0(...a); if (!L.length) { globalThis.__TRIPLE = true; L = bandPick0(...a); } if (!L.length) { globalThis.__EVLOW = true; L = bandPick0(...a); } } finally { globalThis.__LOOSE = false; globalThis.__TRIPLE = false; globalThis.__EVLOW = false; } } return L; }
 function bandPick0(pool, avoidGames = new Set(), maxGames = 4, minG = 2) {
   pool = pool.filter(c => !avoidGames.has(gid(c)));
@@ -369,7 +369,7 @@ fs.writeFileSync(path.join(ROOT, 'data', 'cache', `fb-spec-${date}.json`), JSON.
   // המלצות מאוזנות: קודם כל הסוגים שאינם קרנות (עד 2 למשחק), ואז קרנות: לכל היותר אחת למשחק, ולא יותר מכ-30% מהרשימה
   const perG = {}, perGC = {}, nonC = [], cor = [];
   for (const c of pool0) { const g = gid(c); if (!c.corner) { if ((perG[g] || 0) >= 2) continue; perG[g] = (perG[g] || 0) + 1; nonC.push(c); } }
-  const capC = Math.max(3, Math.ceil(nonC.length * 0.43));
+  const capC = Math.max(2, Math.ceil(nonC.length * 0.18));
   for (const c of pool0) { if (!c.corner) continue; const g = gid(c); if ((perG[g] || 0) >= 2 || (perGC[g] || 0) >= 1 || cor.length >= capC) continue; perG[g] = (perG[g] || 0) + 1; perGC[g] = 1; cor.push(c); }
   const recs = [...nonC, ...cor].sort((x, y) => y.pb - x.pb).map(c => ({ id: c.f.id, key: c.key, label: c.label, odds: c.odds, p: c.pb, ev: +(c.pb * c.odds - 1).toFixed(3), sc: (pb => pb >= 0.84 ? 10 : pb >= 0.78 ? 9 : pb >= 0.72 ? 8 : pb >= 0.64 ? 7 : 6)(c.pb), why: whyOf(c) }));
   { let up = 0; for (let i = 0; i < recs.length; i++) { if (startedIds.has(String(recs[i].id))) continue; if (++up > 60) { recs.splice(i, 1); i--; } } }
