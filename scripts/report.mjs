@@ -98,19 +98,26 @@ export function buildReport(f, ctx = {}) {
     S.push({ t: '🚑 חיסורים והרכבים', p }); }
   // 6. צפי ותרחישים
   { const p = [], g = E.g, c = E.c, c1 = E.c1, sh = E.sh, sot = E.sot;
-    if (g) { p.push(`שערים: צפי ${num(g.h)}–${num(g.a)} (סה״כ ${num(g.total)}${g.lg ? ', ממוצע הליגה ' + num(g.lg.total) : ''}). התוצאה הסבירה ביותר לפי הצפי: ${modeScore(g.h, g.a)}.`);
+    if (g) { p.push(`שערים: צפי ${num(g.h)} ל${hn} מול ${num(g.a)} ל${an} (סה״כ ${num(g.total)}${g.lg ? ', ממוצע הליגה ' + num(g.lg.total) : ''}). התוצאה הסבירה ביותר לפי הצפי: ${modeScore(g.h, g.a)}.`);
       p.push(g.total >= (g.lg ? g.lg.total : 2.6) + 0.35 ? 'צפי גבוה מהממוצע: משחק שנוטה להיות פתוח, עם שערים משני הצדדים.' : g.total <= (g.lg ? g.lg.total : 2.6) - 0.35 ? 'צפי נמוך מהממוצע: משחק שנוטה להיות סגור וזהיר, עם מעט מצבים.' : 'צפי קרוב לממוצע הליגה: בלי נטייה ברורה לפתוח או לסגור את המשחק.'); }
-    if (c) p.push(`קרנות: צפי ${num(c.h)}–${num(c.a)} (סה״כ ${num(c.total)}${c.lg ? ', ממוצע הליגה ' + num(c.lg.total) : ''}), במחצית הראשונה בערך ${num(c1 && c1.total)}.${kind === 'clear' ? ' בפייבוריטית ברורה הקרנות נוטות להתחלק באופן לא שווה: הפייבוריטית מקבלת רוב הקרנות והחלשה מאוד מעטות.' : ''}`);
+    if (c) p.push(`קרנות: צפי ${num(c.h)}–${num(c.a)} (סה״כ ${num(c.total)}${c.lg ? ', ממוצע הליגה ' + num(c.lg.total) : ''})${c1 && num(c1.total) != null ? ', במחצית הראשונה בערך ' + num(c1.total) : ''}.${kind === 'clear' ? ' בפייבוריטית ברורה הקרנות נוטות להתחלק באופן לא שווה: הפייבוריטית מקבלת רוב הקרנות והחלשה מאוד מעטות.' : ''}`);
     if (sh && sot) p.push(`בעיטות: צפי ${num(sh.h)}–${num(sh.a)} (סה״כ ${num(sh.total)}), מהן למסגרת ${num(sot.h)}–${num(sot.a)}.`);
     if (kind === 'clear') { p.push(`תרחיש מרכזי: ${favName} שולטת בכדור ומבקיעה ראשונה; ${favHome ? an : hn} מתבצרת ומנסה התקפות מעבר. אם החלשה מבקיעה ראשונה, המשחק מתהפך ויכול להיפתח.`); p.push(`תרחיש מסוכן: ${favName} מפספסת מצבים והמשחק נגמר בהפרש קטן; לכן נזהרים מהנדיקאפ גדול.`); }
     else if (kind === 'open') { p.push('תרחיש מרכזי: משחק צמוד שמוכרע בפרט קטן (כדור נייח, טעות הגנתית).'); p.push('תרחיש מסוכן: תיקו משעמם, ולכן הימורי "מנצחת" מסוכנים וכדאי להעדיף "לא מפסידה" לצד שנראה טוב יותר.'); }
     else { p.push(`תרחיש מרכזי: ${favName} מנצחת בהפרש קטן.`); p.push('תרחיש מסוכן: הקבוצה השנייה מחזיקה מעמד ולוקחת נקודה.'); }
     S.push({ t: '🔮 צפי ותרחישים', p }); }
   // 7. ההימורים שלנו
+  const leanSentence = (kind === 'clear' ? favName + ' פייבוריטית ברורה' : kind === 'slight' ? 'יתרון קל ל' + favName : 'משחק שקול') + (E.g ? ', התוצאה הסבירה ביותר לפי הצפי ' + modeScore(E.g.h, E.g.a) + (E.g.lg ? (E.g.total >= E.g.lg.total + 0.35 ? ', ומשחק שנוטה להיות פתוח' : E.g.total <= E.g.lg.total - 0.35 ? ', ומשחק שנוטה להיות סגור' : ', וקצב שערים רגיל לליגה') : '') : '') + '.';
   { const p = [], mine = ctx.mine || [];
     if (mine.length) { const W = x => clean(x || '').split(/\s+/).filter(Boolean); let base = null;   // מוציאים מההימורים הבאים את הפתיחה המשותפת (תיאור המשחק) שכבר הופיעה בהימור הראשון
       mine.forEach(l => { let w = W(l.why); if (base) { let i = 0; while (i < w.length && i < base.length && w[i] === base[i]) i++; if (i >= 8) { const rest = w.slice(i); w = rest.join(' ').length >= 25 ? rest : w.slice(-14); } } else base = w.slice(); p.push(`${l.label} (יחס ${l.odds}): ${w.join(' ').slice(0, 420) || 'נבחר לפי הצפי והממוצעים.'}`); }); }
-    else p.push('לא נבחר הימור במשחק הזה בטפסים: אף הימור לא עבר את הרף שלנו, או שהיחסים עוד לא נקראו. כשיהיה הימור הוא יופיע כאן.');
+    else { const L = (ctx.lean || []).filter(x => x && x.label), t = L[0], nm = (x) => x.ev >= -0.03 ? 'הוא גבולי: היחס כמעט שווה את הסיכון, בלי יתרון ברור לנו' : 'היחס נמוך ממה שהסיכון מצדיק';
+      if (t) { p.push('אין לנו המלצה במשחק הזה, וזה לא בגלל חוסר ניתוח: ' + leanSentence + ' ההימור הכי קרוב להמלצה היה "' + t.label + '" ביחס ' + t.odds + ', אבל ' + nm(t) + ', ולכן הוא לא נכנס לטפסים.');
+        if (L[1]) p.push('אחריו: "' + L[1].label + '" ביחס ' + L[1].odds + (L[1].ev >= -0.03 ? ' (גם הוא גבולי)' : ' (גם הוא לא שווה את הסיכון)') + '.');
+        p.push('מה יכול לשנות את התמונה: הרכבים שמתבררים כשעה לפני המשחק, או שינוי ביחסים. אם משהו מזה יזיז את החשבון, נוסיף כאן הימור.'); }
+      else if (ctx.hasOdds === false) p.push('אין לנו המלצה במשחק הזה כי fivebet לא מציעה כרגע יחסים עליו (או שהליגה לא מופיעה שם), ולכן אין מה להשוות מולו את הניתוח. הניתוח המלא למעלה נשאר בתוקף, ואם יפתחו יחסים נבדוק שוב: ' + leanSentence);
+      else if (ctx.hasOdds === null) p.push('עדיין אין המלצה במשחק הזה: היחסים של fivebet למשחק טרם נקראו (הם נפתחים בדרך כלל יום-יומיים לפני). הניתוח כאן כבר מוכן, וההימורים ייבדקו מולו ברגע שיהיו יחסים.');
+      else p.push('אין לנו המלצה במשחק הזה: אף הימור שהיחסים מציעים לא עבר את הרף שלנו, והניתוח למעלה לא מצא נקודה שהיחס מפספס.'); }
     const risks = [];
     if ((f.scout && f.scout.lines || []).some(x => /מאמן חדש/.test(x))) risks.push('מאמן חדש: ההיסטוריה פחות אמינה');
     if (!(f.exp && f.exp.g)) risks.push('אין צפי מלא');
@@ -119,7 +126,20 @@ export function buildReport(f, ctx = {}) {
     if (risks.length) p.push('מה יכול לשבש: ' + risks.join(', ') + '.');
     S.push({ t: '🎯 ההימורים שלנו במשחק', p }); }
   const head = `${hn} – ${an}: ` + (kind === 'clear' ? `${favName} פייבוריטית ברורה` : kind === 'slight' ? `יתרון קל ל${favName}` : 'משחק שקול') + (E.g && E.g.lg ? (E.g.total >= E.g.lg.total + 0.35 ? ', נוטה להיות פתוח' : E.g.total <= E.g.lg.total - 0.35 ? ', נוטה להיות סגור' : '') : '');
-  return { head, sections: S.filter(s => s.p.length) };
+  const hasPick = (ctx.mine || []).length > 0, lean0 = (ctx.lean || [])[0];
+  const lean = head.split(': ').slice(1).join(': ') + (E.g ? ' · צפי ' + modeScore(E.g.h, E.g.a) : '') + (hasPick ? '' : lean0 ? ' · אין הימור עם ערך (הכי קרוב: ' + lean0.label + ')' : ctx.hasOdds === false ? ' · אין יחסים ב-fivebet' : ' · אין הימור עם ערך');
+  // שורה תחתונה בראש הדוח
+  { const p = [leanSentence];
+    { const FH2 = teamForm(f.home.log, true), FA2 = teamForm(f.away.log, false);
+      if (FH2 && FA2) { const dm = FH2.mom - FA2.mom;
+        if (Math.abs(dm) >= 0.8) p.push((dm > 0 ? hn : an) + ' בעלייה בכושר לעומת תחילת העונה, ו' + (dm > 0 ? an : hn) + ' פחות טובה מבעבר: הכיוון האחרון תומך ב' + (dm > 0 ? hn : an) + '.'); else p.push('הכיוון של שתי הקבוצות בשבועות האחרונים דומה, ואין מגמה חדה שמשנה את התמונה.');
+        if (FH2.dom6 != null && FA2.dom6 != null && Math.abs(FH2.dom6 - FA2.dom6) >= 0.08) p.push('במשחקים האחרונים ' + (FH2.dom6 > FA2.dom6 ? hn : an) + ' שלטה יותר במגרש (בעיטות וקרנות מול היריבות), ולא רק בתוצאות.'); } }
+    { const items = (f.news && f.news.items) || [], hi = side => items.filter(i => i.side === side && (i.impact === 'high')).length, a1 = hi('h'), a2 = hi('a');
+      if (a1 + a2) p.push('חיסורים: ' + (a1 ? hn + ' ללא ' + a1 + ' שחקנים משמעותיים' : '') + (a1 && a2 ? ', ' : '') + (a2 ? an + ' ללא ' + a2 + ' שחקנים משמעותיים' : '') + '. ההרכבים ייקבעו כשעה לפני המשחק.'); }
+    const gap = f.home.rank && f.away.rank ? Math.abs(f.home.rank - f.away.rank) : null; if (gap != null && gap >= 8) p.push('פער גדול בטבלה (' + gap + ' מקומות), אבל פער בטבלה לא תמיד מתורגם למשחק עצמו: צריך לבדוק את הכושר האחרון ואת הבית והחוץ, וזה מפורט למטה.');
+    p.push(hasPick ? 'ההימורים שבחרנו מפורטים בסוף הדוח.' : 'לא בחרנו במשחק הזה הימור: הסיבה בסוף הדוח.');
+    S.unshift({ t: '🧭 השורה התחתונה', p }); }
+  return { head, lean, sections: S.filter(s => s.p.length) };
 }
 
 export function runReports(dates, { root = ROOT, log = () => {} } = {}) {
@@ -131,8 +151,8 @@ export function runReports(dates, { root = ROOT, log = () => {} } = {}) {
     const file = path.join(root, 'data', 'days', date + '.json'), day = readJson(file); if (!day || !day.fixtures) continue;
     const mine = {}, sd = slips.days.find(x => x.date === date), seen = new Set();
     const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o.legs)) { o.legs.forEach(l => { if (l.sport !== 'f') return; const k = l.id + '|' + l.key; if (seen.has(k)) return; seen.add(k); (mine[String(l.id)] ||= []).push(l); }); return; } Object.values(o).forEach(walk); }; if (sd) walk(sd.k || {});
-    const lgs = day.leagues || leagues || [];
-    for (const f of day.fixtures) { if (!f.home || !f.away) continue; try { f.report = buildReport(f, { leagues: lgs, mine: mine[String(f.id)], T }); n++; } catch (e) { log('report ' + f.id + ': ' + e.message); } }
+    const lgs = day.leagues || leagues || [], fbo = readJson(path.join(root, 'data', 'fbodds', date + '.json'), {});
+    for (const f of day.fixtures) { if (!f.home || !f.away) continue; try { f.report = buildReport(f, { leagues: lgs, mine: mine[String(f.id)], T, lean: (fbo.lean || {})[String(f.id)], hasOdds: fbo.odds ? Object.keys(fbo.odds[String(f.id)] || {}).length > 0 : null }); n++; } catch (e) { log('report ' + f.id + ': ' + e.message); } }
     fs.writeFileSync(file, JSON.stringify(day));
   }
   log('דוחות משחק: ' + n);

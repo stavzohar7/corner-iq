@@ -364,6 +364,8 @@ fs.writeFileSync(path.join(ROOT, 'data', 'cache', `fb-spec-${date}.json`), JSON.
   let old = {}; try { old = readJson(file).odds || {}; } catch (e) {}
   for (const [id, O] of Object.entries(fbAll)) old[id] = { ...(old[id] || {}), ...O };
   let oldRecs = []; try { oldRecs = readJson(file).recs || []; } catch (e) {}
+  let oldLean = {}; try { oldLean = readJson(file).lean || {}; } catch (e) {}
+  const lean = { ...oldLean }; for (const m of matched) { const id = String(m.f.id); if (m.f.ts * 1000 < Date.now() + 10 * 60e3 && !process.env.RECS_ALL) continue; lean[id] = cands.filter(c => gid(c) === id && c.pb >= 0.5 && c.odds >= 1.25).sort((x, y) => (y.pb * y.odds) - (x.pb * x.odds)).slice(0, 3).map(c => ({ key: c.key, label: c.label, odds: c.odds, ev: +(c.pb * c.odds - 1).toFixed(3), corner: !!c.corner })); }   // ההימורים הכי קרובים להמלצה בכל משחק (גם אם לא נכנסו): לדוח המשחק
   const startedIds = new Set(matched.filter(m => m.f.ts * 1000 <= Date.now()).map(m => String(m.f.id))), freshIds = new Set(cands.map(gid));
   const seenR = new Set(), pool0 = cands.filter(c => c.pb >= (c.key.split('|')[1] === '1x2' ? 0.52 : 0.6) && (c.odds >= 1.4 || (c.odds >= 1.25 && ['1x2', 'dc', 'combo'].includes(c.key.split('|')[1]))) && c.pb * c.odds - 1 >= EV_MIN).sort((x, y) => y.rank - x.rank).filter(c => { const k = gid(c) + '|' + c.key; if (seenR.has(k)) return false; seenR.add(k); return true; });
   // המלצות מאוזנות: קודם כל הסוגים שאינם קרנות (עד 2 למשחק), ואז קרנות: לכל היותר אחת למשחק, ולא יותר מכ-30% מהרשימה
@@ -375,7 +377,7 @@ fs.writeFileSync(path.join(ROOT, 'data', 'cache', `fb-spec-${date}.json`), JSON.
   { let up = 0; for (let i = 0; i < recs.length; i++) { if (startedIds.has(String(recs[i].id))) continue; if (++up > 60) { recs.splice(i, 1); i--; } } }
   // המלצות של משחקים שכבר התחילו או נגמרו נשארות כמו שהיו, לא נמחקות
   for (const r of oldRecs) if (!freshIds.has(String(r.id)) || startedIds.has(String(r.id))) { const k = r.id + '|' + r.key; if (!seenR.has(k)) { seenR.add(k); recs.push(r); } }
-  fs.writeFileSync(file, JSON.stringify({ updated: new Date().toISOString(), odds: old, recs })); }
+  fs.writeFileSync(file, JSON.stringify({ updated: new Date().toISOString(), odds: old, recs, lean })); }
 
 console.log(`משחקים מ-fivebet: ${games.length}, הותאמו: ${matched.length}${unmatched.length ? ', לא הותאמו: ' + unmatched.join('; ') : ''}`);
 console.log(`הימורים אפשריים: ${cands.length}`);
