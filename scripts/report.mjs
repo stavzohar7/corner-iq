@@ -45,6 +45,7 @@ export function buildReport(f, ctx = {}) {
     S.push({ t: '🏟 מסגרת המשחק', p }); }
   // 2. כושר ומצב
   { const p = [], teamLine = (nm, T, R, isHome) => {
+      if (!T.form && !(T.all && T.all.n)) return `${nm}: אין לנו נתוני משחקים של הקבוצה (היא לא משחקת בליגה שבמעקב), ולכן אי אפשר לנתח כושר, בית וחוץ. הערכה כללית בלבד: לפי רמת הליגה שלה והדירוג.`;
       const w = WDL(T.form); let s = `${nm}: ב-${w.n || 6} המשחקים האחרונים ${rec(w.w, w.d, w.l)}${T.form ? ' (' + T.form + ')' : ''}.`;
       if (R && R.n && T.role) s += ` ${isHome ? 'בבית' : 'בחוץ'} (${R.n} משחקים): ${rec(T.role.w, T.role.d, T.role.l)}, כובשת בממוצע ${gw(R.st.g[0])} וסופגת ${gw(R.st.g[1])} למשחק.`;
       else if (T.all && T.all.n) s += ` בכל המשחקים: כובשת בממוצע ${gw(T.all.st.g[0])} וסופגת ${gw(T.all.st.g[1])}.`;
