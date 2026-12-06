@@ -127,7 +127,7 @@ export function buildReport(f, ctx = {}) {
     S.push({ t: '🎯 ההימורים שלנו במשחק', p }); }
   const head = `${hn} – ${an}: ` + (kind === 'clear' ? `${favName} פייבוריטית ברורה` : kind === 'slight' ? `יתרון קל ל${favName}` : 'משחק שקול') + (E.g && E.g.lg ? (E.g.total >= E.g.lg.total + 0.35 ? ', נוטה להיות פתוח' : E.g.total <= E.g.lg.total - 0.35 ? ', נוטה להיות סגור' : '') : '');
   const hasPick = (ctx.mine || []).length > 0, lean0 = (ctx.lean || [])[0];
-  const lean = head.split(': ').slice(1).join(': ') + (E.g ? ' · צפי ' + modeScore(E.g.h, E.g.a) : '') + (hasPick ? '' : lean0 ? ' · אין הימור עם ערך (הכי קרוב: ' + lean0.label + ')' : ctx.hasOdds === false ? ' · אין יחסים ב-fivebet' : ' · אין הימור עם ערך');
+  const lean = head.split(': ').slice(1).join(': ') + (E.g ? ' · צפי ' + modeScore(E.g.h, E.g.a) : '') + (hasPick ? '' : lean0 ? ' · אין הימור עם ערך (הכי קרוב: ' + lean0.label + ')' : ctx.hasOdds === false ? ' · אין יחסים ב-fivebet' : ctx.hasOdds === null ? ' · היחסים טרם נקראו' : ' · אין הימור עם ערך');
   // שורה תחתונה בראש הדוח
   { const p = [leanSentence];
     { const FH2 = teamForm(f.home.log, true), FA2 = teamForm(f.away.log, false);
