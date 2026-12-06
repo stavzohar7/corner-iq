@@ -13,6 +13,7 @@ const clean = x => String(x || '').replace(/[⁦-⁩]/g, '').trim();
 const r1 = x => Math.round(x * 10) / 10, num = x => (x == null || Number.isNaN(x)) ? null : r1(x);
 const TIER = { top: 'עליון', mid: 'אמצעי', bot: 'תחתון' };
 const CUPS = new Set([2, 3, 848]);   // מפעלי אירופה
+const lm = n => /^[A-Za-z]/.test(n) ? 'ל-' + n : 'ל' + n;
 const gw = x => x == null ? '' : r1(x) === 1 ? 'שער אחד' : r1(x) + ' שערים';
 const WDL = s => { const a = String(s || '').slice(0, 6).split(''); return { w: a.filter(x => x === 'W').length, d: a.filter(x => x === 'D').length, l: a.filter(x => x === 'L').length, n: a.length }; };
 const plural = (n, one, many) => n === 1 ? one : n + ' ' + many;
@@ -107,7 +108,7 @@ export function buildReport(f, ctx = {}) {
     else { p.push(`תרחיש מרכזי: ${favName} מנצחת בהפרש קטן.`); p.push('תרחיש מסוכן: הקבוצה השנייה מחזיקה מעמד ולוקחת נקודה.'); }
     S.push({ t: '🔮 צפי ותרחישים', p }); }
   // 7. ההימורים שלנו
-  const leanSentence = (kind === 'clear' ? favName + ' פייבוריטית ברורה' : kind === 'slight' ? 'יתרון קל ל' + favName : 'משחק שקול') + (E.g ? ', התוצאה הסבירה ביותר לפי הצפי ' + modeScore(E.g.h, E.g.a) + (E.g.lg ? (E.g.total >= E.g.lg.total + 0.35 ? ', ומשחק שנוטה להיות פתוח' : E.g.total <= E.g.lg.total - 0.35 ? ', ומשחק שנוטה להיות סגור' : ', וקצב שערים רגיל לליגה') : '') : '') + '.';
+  const leanSentence = (kind === 'clear' ? favName + ' פייבוריטית ברורה' : kind === 'slight' ? 'יתרון קל ' + lm(favName) : 'משחק שקול') + (E.g ? ', התוצאה הסבירה ביותר לפי הצפי ' + modeScore(E.g.h, E.g.a) + (E.g.lg ? (E.g.total >= E.g.lg.total + 0.35 ? ', ומשחק שנוטה להיות פתוח' : E.g.total <= E.g.lg.total - 0.35 ? ', ומשחק שנוטה להיות סגור' : ', וקצב שערים רגיל לליגה') : '') : '') + '.';
   { const p = [], mine = ctx.mine || [];
     if (mine.length) { const W = x => clean(x || '').split(/\s+/).filter(Boolean); let base = null;   // מוציאים מההימורים הבאים את הפתיחה המשותפת (תיאור המשחק) שכבר הופיעה בהימור הראשון
       mine.forEach(l => { let w = W(l.why); if (base) { let i = 0; while (i < w.length && i < base.length && w[i] === base[i]) i++; if (i >= 8) { const rest = w.slice(i); w = rest.join(' ').length >= 25 ? rest : w.slice(-14); } } else base = w.slice(); p.push(`${l.label} (יחס ${l.odds}): ${w.join(' ').slice(0, 420) || 'נבחר לפי הצפי והממוצעים.'}`); }); }
@@ -125,7 +126,7 @@ export function buildReport(f, ctx = {}) {
     if (CUPS.has(f.lg)) risks.push('משחק אירופי: סיבוב שחקנים אפשרי');
     if (risks.length) p.push('מה יכול לשבש: ' + risks.join(', ') + '.');
     S.push({ t: '🎯 ההימורים שלנו במשחק', p }); }
-  const head = `${hn} – ${an}: ` + (kind === 'clear' ? `${favName} פייבוריטית ברורה` : kind === 'slight' ? `יתרון קל ל${favName}` : 'משחק שקול') + (E.g && E.g.lg ? (E.g.total >= E.g.lg.total + 0.35 ? ', נוטה להיות פתוח' : E.g.total <= E.g.lg.total - 0.35 ? ', נוטה להיות סגור' : '') : '');
+  const head = `${hn} – ${an}: ` + (kind === 'clear' ? `${favName} פייבוריטית ברורה` : kind === 'slight' ? `יתרון קל ${lm(favName)}` : 'משחק שקול') + (E.g && E.g.lg ? (E.g.total >= E.g.lg.total + 0.35 ? ', נוטה להיות פתוח' : E.g.total <= E.g.lg.total - 0.35 ? ', נוטה להיות סגור' : '') : '');
   const hasPick = (ctx.mine || []).length > 0, lean0 = (ctx.lean || [])[0];
   const lean = head.split(': ').slice(1).join(': ') + (E.g ? ' · צפי ' + modeScore(E.g.h, E.g.a) : '') + (hasPick ? '' : lean0 ? ' · אין הימור עם ערך (הכי קרוב: ' + lean0.label + ')' : ctx.hasOdds === false ? ' · אין יחסים ב-fivebet' : ctx.hasOdds === null ? ' · היחסים טרם נקראו' : ' · אין הימור עם ערך');
   // שורה תחתונה בראש הדוח
