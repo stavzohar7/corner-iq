@@ -242,10 +242,10 @@ function pickGames(pool, avoidGames = new Set(), nGames = 3) {
 // אותו כיוון באותו משחק (למשל "מתחת ל-2.5 קרנות במחצית" ו"מתחת ל-4.5 קרנות" של אותה קבוצה) הוא הימור כמעט זהה: לא בשני הימורים של אותו משחק ולא בשני טפסים
 const effTok = c => { const [st, p2, p3, p4] = c.key.split('|'), opp = s => s === 'home' ? 'away' : 'home', fam = st === 'c1' ? 'c' : st; if (!['c', 'sot', 'sh', 'g'].includes(fam)) return null; if (p2 === 'ah') { const ln = Number(p4); if (!(Math.abs(ln) >= 1)) return null; return gid(c) + '|' + fam + '|' + (ln < 0 ? p3 : opp(p3)); } if (fam === 'g' || !['home', 'away'].includes(p2)) return null; return gid(c) + '|' + fam + '|' + (p3 === 'over' ? p2 : opp(p2)); };
 const EV_MIN = -0.065, sideOf = c => c.key.split('|')[2];
-// 7.12: שני הימורי שערים באותו כיוון (למשל "מתחת ל-2.5" עם "לפחות קבוצה אחת לא כובשת", או סך המשחק עם שערי קבוצה) הם כמעט אותו הימור, ולכן לעולם לא באותו משחק
-const goalsDir = c => { const [st, grp, side] = c.key.split('|'); if (st !== 'g') return null; if (grp === 'total' || grp === 'home' || grp === 'away') return side; if (grp === 'btts') return side === 'yes' ? 'over' : 'under'; return null; };
-const goalsDup = (x, y) => { const a = goalsDir(x); return !!a && a === goalsDir(y) && /|(total|btts)|/.test(x.key + ' ' + y.key); };
-const redundant = (x, y) => goalsDup(x, y) || impliedPair(x, y) || (!globalThis.__LOOSE && effTok(x) && effTok(x) === effTok(y)) || (x.stat === 'g' && y.stat === 'g' && (grpOf(x) === 'ah' || grpOf(y) === 'ah')) || x.stat === y.stat && x.stat !== 'g' && sideOf(x) === sideOf(y) || (x.stat === 'g' && y.stat === 'g' && famKey(x) === famKey(y)) || (x.stat === 'g' && grpOf(x) === 'total' && grpOf(y) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && grpOf(y) === 'total' && grpOf(x) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && ['home','away'].includes(grpOf(x)) && grpOf(y) === 'total' && sideOf(x) === sideOf(y));
+// 7.12: שני הימורי שערים באותו כיוון (למשל "מתחת ל-2.5" עם "לפחות קבוצה אחת לא כובשת", "מעל 2.5" עם "יש מנצחת וגם מעל 1.5", או סך המשחק עם שערי קבוצה) הם כמעט אותו הימור, ולכן לעולם לא באותו משחק
+const goalsDir = c => { const [st, grp, side] = c.key.split('|'); if (st !== 'g') return null; if (grp === 'total' || grp === 'home' || grp === 'away') return side; if (grp === 'btts') return side === 'yes' ? 'over' : 'under'; if (grp === 'combo') { const m = /(over|under)/.exec(c.key.slice(8)); return m ? m[1] : null; } return null; };
+const goalsDup = (x, y) => { const a = goalsDir(x); return !!a && a === goalsDir(y); };
+const redundant = (x, y) => (x.corner && y.corner) || goalsDup(x, y) || impliedPair(x, y) || (!globalThis.__LOOSE && effTok(x) && effTok(x) === effTok(y)) || (x.stat === 'g' && y.stat === 'g' && (grpOf(x) === 'ah' || grpOf(y) === 'ah')) || x.stat === y.stat && x.stat !== 'g' && sideOf(x) === sideOf(y) || (x.stat === 'g' && y.stat === 'g' && famKey(x) === famKey(y)) || (x.stat === 'g' && grpOf(x) === 'total' && grpOf(y) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && grpOf(y) === 'total' && grpOf(x) === 'home' && sideOf(x) === sideOf(y)) || (x.stat === 'g' && ['home','away'].includes(grpOf(x)) && grpOf(y) === 'total' && sideOf(x) === sideOf(y));
 // העדפה לפי סוג הימור (הנחיית המשתמש 29.11: פחות קרנות, יותר מנצחת / לא מפסידה / שערים / בעיטות)
 // אופי המשחק קובע אילו הימורים מתאימים: פייבוריטית ברורה (מנצחת / לא מפסידה / שערים שלה), משחק שקול (כפולה לצד החזק יותר), משחק פתוח (מעל שערים) או סגור (מתחת). המשקל לא משנה את הסיכוי, רק את העדיפות בבחירה
 const typePref = c => { const ch = c.f.character, mw = ch && ch.mw; if (!mw || c.stat !== 'g') return 1; const [, grp, side] = c.key.split('|'), fav = Math.max(mw.h, mw.a), favHome = mw.h >= mw.a, o25 = ch.o25;
@@ -280,7 +280,7 @@ function gameOptions(pool, min) {
 const riskFam = c => { const p = c.key.split('|'); if (p[2] === 'over' || (p[0] === 'sh' || p[0] === 'sot') && p[2] === 'over') return p[0] + '-over'; if (p[2] === 'under') return p[0] + '-under'; return null; };
 // קודם בלי שני הימורים בכיוון זהה באותו משחק; רק אם אי אפשר להגיע ליחס 3 (למשל שני משחקים בלבד), מתירים אותם
 function bandPick(...a) { for (const ml of [3, 4, 99]) { globalThis.__MAXLEGS = ml; const L = bandPickCaps(...a); globalThis.__MAXLEGS = 0; if (L.length) return L; } return []; }   // טופס של עד 3 הימורים; 4 ויותר רק אם אי אפשר אחרת
-function bandPickCaps(...a) { for (const cap of (globalThis.__CAPS || [0.5, 1, 99])) { globalThis.__CCAP = cap; try { const L = bandPickChain(...a); if (L.length) return L; } finally { globalThis.__CCAP = 0; } } return []; }   // קודם לכל היותר הימור קרנות אחד בטופס, אחר כך שניים, ורק אם אי אפשר אחרת בלי הגבלה
+function bandPickCaps(...a) { for (const cap of (globalThis.__CAPS || [0.5, 1])) { globalThis.__CCAP = cap; try { const L = bandPickChain(...a); if (L.length) return L; } finally { globalThis.__CCAP = 0; } } return []; }   // 7.12: לכל היותר הימור קרנות אחד בטופס (קודם בלי בכלל). אין טופס כזה: לא בונים עוד טופס. שני הימורי קרנות מאותו משחק אסורים תמיד
 function bandPickChain(...a) { let L = bandPick0(...a); if (!L.length) { globalThis.__LOOSE = true; try { L = bandPick0(...a); if (!L.length) { globalThis.__TRIPLE = true; L = bandPick0(...a); } if (!L.length) { globalThis.__EVLOW = true; L = bandPick0(...a); } } finally { globalThis.__LOOSE = false; globalThis.__TRIPLE = false; globalThis.__EVLOW = false; } } return L; }
 function bandPick0(pool, avoidGames = new Set(), maxGames = 4, minG = 2) {
   pool = pool.filter(c => !avoidGames.has(gid(c)));
@@ -346,7 +346,7 @@ for (const C of activeCups) for (const S of SLOTS) {
   for (let n = have; n < target; n++) {
     const pool = cands.filter(c => notUsed(c) && inSlot(c)); if (!pool.length) break;
     const pick = avoid => { let L = bandPick(pool, avoid); if (!L.length) { globalThis.__TRIPLE = true; L = bandPick(pool, avoid); globalThis.__TRIPLE = false; } if (!L.length && !avoid.size) { globalThis.__TRIPLE = true; L = bandPick(pool, new Set(), 4, 1); globalThis.__TRIPLE = false; } return L; };
-    let L = slotGames.size ? pick(slotGames) : []; if (!L.length) L = pick(new Set());
+    let L = slotGames.size ? pick(slotGames) : []; if (!L.length) L = pick(new Set()); if (!L.length && n === 0) { globalThis.__CAPS = [2]; try { L = pick(new Set()); } finally { globalThis.__CAPS = null; } }
     if (!L.length || seen.has(sigOf(L))) break;
     spec.fixed.push({ label: C.he + ' · משחקי ' + S.label + (n > 0 ? ' (' + (n + 1) + ')' : ''), legs: L.map(toLeg) }); seen.add(sigOf(L)); markUsed(L); L.forEach(c => slotGames.add(gid(c))); }
 }
@@ -363,7 +363,7 @@ for (const lg of [...new Set(matched.map(m => lgGroup(Number(m.f.lg))))]) {
 for (const H of [{ min: 8, max: 5, label: 'יחס גבוה · כל משחקי היום' }, { min: 16, max: 7, label: 'יחס גבוה (2) · כל משחקי היום' }]) {
   const pool = cands.filter(c => notUsed(c) && !(cupDay && CUP_LG.has(Number(c.f.lg))) && c.f.ts * 1000 > Date.now()); if (new Set(pool.map(gid)).size < 4) continue;
   const avoid = new Set(spec.fixed.filter(x => /^יחס גבוה/.test(x.label)).flatMap(x => x.legs.map(l => String(l.id))));
-  globalThis.__BMIN = H.min; globalThis.__CAPS = [2, 3, 99]; let L = []; try { L = bandPick(pool, avoid, H.max, 3); } finally { globalThis.__BMIN = 0; globalThis.__CAPS = null; }
+  globalThis.__BMIN = H.min; globalThis.__CAPS = [1, 2]; let L = []; try { L = bandPick(pool, avoid, H.max, 3); } finally { globalThis.__BMIN = 0; globalThis.__CAPS = null; }
   if (L.length && !seen.has(sigOf(L))) { spec.fixed.push({ label: H.label, legs: L.map(toLeg) }); seen.add(sigOf(L)); markUsed(L); } }
 // פחות טפסים, טובים יותר (29.11): מאזן הטפסים ירד כי בנינו יותר מדי טפסים בינוניים. כל טופס הוא הימור עם יתרון שלילי לבית, ולכן כל טופס מיותר מגדיל את ההפסד.
 // משאירים את הטפסים הסבירים ביותר: עד 4 טפסי שעות, עד 3 טפסי ליגה, וטופס יחס גבוה אחד. החזק, השני, טפסי המפעלים האירופיים והקבועים של שבת נשארים תמיד.
