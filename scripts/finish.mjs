@@ -11,6 +11,8 @@ console.log('--- כתיבת טפסים');
 const w = run(['scripts/fivebet-write.mjs', spec]);
 console.log('--- עדכון אתר');
 run(['scripts/update.mjs'], { DATE: date, REUSE_INPUTS: '1' });
+console.log('--- מה על הפרק');
+run(['scripts/eurostakes.mjs', date]);
 console.log('--- דוחות משחק');
 run(['scripts/report.mjs', date]);
 console.log('--- פרסום');

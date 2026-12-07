@@ -143,7 +143,9 @@ export function buildReport(f, ctx = {}) {
       if (a1 + a2) p.push('חיסורים: ' + (a1 ? hn + ' ללא ' + a1 + ' שחקנים משמעותיים' : '') + (a1 && a2 ? ', ' : '') + (a2 ? an + ' ללא ' + a2 + ' שחקנים משמעותיים' : '') + '. ההרכבים ייקבעו כשעה לפני המשחק.'); }
     const gap = f.home.rank && f.away.rank ? Math.abs(f.home.rank - f.away.rank) : null; if (gap != null && gap >= 8) p.push('פער גדול בטבלה (' + gap + ' מקומות), אבל פער בטבלה לא תמיד מתורגם למשחק עצמו: צריך לבדוק את הכושר האחרון ואת הבית והחוץ, וזה מפורט למטה.');
     p.push(hasPick ? 'ההימורים שבחרנו מפורטים בסוף הדוח.' : 'לא בחרנו במשחק הזה הימור: הסיבה בסוף הדוח.');
-    S.unshift({ t: '🧭 השורה התחתונה', p }); }
+    if (ctx.euro && ctx.euro.verdict) p.splice(1, 0, ctx.euro.verdict);
+    S.unshift({ t: '🧭 השורה התחתונה', p });
+    if (ctx.euro && ctx.euro.lines && ctx.euro.lines.length) S.splice(1, 0, { t: '🔥 מה על הפרק (' + ctx.euro.comp + ')', p: ctx.euro.lines.concat('כמות הנקודות שדרושה לעלייה היא הערכה לפי עונות קודמות, לא כלל קבוע.') }); }
   return { head, lean, sections: S.filter(s => s.p.length) };
 }
 
@@ -156,8 +158,8 @@ export function runReports(dates, { root = ROOT, log = () => {} } = {}) {
     const file = path.join(root, 'data', 'days', date + '.json'), day = readJson(file); if (!day || !day.fixtures) continue;
     const mine = {}, sd = slips.days.find(x => x.date === date), seen = new Set();
     const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o.legs)) { o.legs.forEach(l => { if (l.sport !== 'f') return; const k = l.id + '|' + l.key; if (seen.has(k)) return; seen.add(k); (mine[String(l.id)] ||= []).push(l); }); return; } Object.values(o).forEach(walk); }; if (sd) walk(sd.k || {});
-    const lgs = day.leagues || leagues || [], fbo = readJson(path.join(root, 'data', 'fbodds', date + '.json'), {});
-    for (const f of day.fixtures) { if (!f.home || !f.away) continue; try { f.report = buildReport(f, { leagues: lgs, mine: mine[String(f.id)], T, lean: (fbo.lean || {})[String(f.id)], hasOdds: fbo.odds ? Object.keys(fbo.odds[String(f.id)] || {}).length > 0 : null }); n++; } catch (e) { log('report ' + f.id + ': ' + e.message); } }
+    const lgs = day.leagues || leagues || [], fbo = readJson(path.join(root, 'data', 'fbodds', date + '.json'), {}), euro = readJson(path.join(root, 'data', 'cache', 'euro-stakes.json'), {});
+    for (const f of day.fixtures) { if (!f.home || !f.away) continue; try { f.report = buildReport(f, { leagues: lgs, mine: mine[String(f.id)], T, lean: (fbo.lean || {})[String(f.id)], euro: euro[String(f.id)], hasOdds: fbo.odds ? Object.keys(fbo.odds[String(f.id)] || {}).length > 0 : null }); n++; } catch (e) { log('report ' + f.id + ': ' + e.message); } }
     fs.writeFileSync(file, JSON.stringify(day));
   }
   log('דוחות משחק: ' + n);
