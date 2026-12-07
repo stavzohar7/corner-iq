@@ -41,7 +41,7 @@ export function buildReport(f, ctx = {}) {
     const rest = f.ctx && f.ctx.rest; if (rest && rest.h && rest.a) { const x = rest.h.days, y = rest.a.days; p.push(`ימי מנוחה מהמשחק הקודם: ${hn} ${x}, ${an} ${y}${Math.abs(x - y) >= 2 ? ' (פער שעשוי להשפיע על הכוח בסוף המשחק)' : ''}.`); }
     const stk = f.ctx && f.ctx.stakes; if (stk && (stk.h || stk.a)) p.push(`מה על הכף: ${[stk.h && hn + ': ' + (stk.h.text || stk.h), stk.a && an + ': ' + (stk.a.text || stk.a)].filter(Boolean).join(' · ')}.`);
     if (ch.label && !/^משחק אירופי$/.test(ch.label)) p.push('אופי המשחק: ' + ch.label + '.'); else if (ch.label && CUPS.has(f.lg) && !ctx.euro) p.push('משחק אירופי: הקבוצות נוטות להיות זהירות יותר, ולפעמים מסובבות שחקנים בין משחקי ליגה.');
-    if (ch.lines) ch.lines.slice(1).forEach(x => { const t = clean(x); if (t && !/^משחק שקול/.test(t) && (CUPS.has(f.lg) || !/אירופה/.test(t))) p.push(t); });
+    if (ch.lines) ch.lines.slice(1).forEach(x => { const t = clean(x); if (t && !/^משחק שקול/.test(t) && (CUPS.has(f.lg) || !/אירופה/.test(t)) && !(ctx.euro && /מסובבות/.test(t))) p.push(t); });
     S.push({ t: '🏟 מסגרת המשחק', p }); }
   // 2. כושר ומצב
   { const p = [], teamLine = (nm, T, R, isHome) => {
