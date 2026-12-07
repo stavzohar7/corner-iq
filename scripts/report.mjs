@@ -33,14 +33,14 @@ export function buildReport(f, ctx = {}) {
   // 1. מסגרת
   { const p = [];
     p.push(`${lgName ? lgName + ' · ' : ''}${f.round ? 'מחזור ' + f.round + ' · ' : ''}${time}${f.venue ? ' · ' + clean(f.venue) : ''}${f.ref ? ' · שופט: ' + clean(f.ref) : ''}.`);
-    if (f.home.rank && f.away.rank) p.push(`${hn} במקום ${f.home.rank} מתוך ${f.home.nTeams || ''}${f.home.ppg != null ? ' (בממוצע ' + num(f.home.ppg) + ' נקודות למשחק)' : ''}, ${an} במקום ${f.away.rank}${f.away.ppg != null ? ' (בממוצע ' + num(f.away.ppg) + ' נקודות למשחק)' : ''}.`);
+    if (f.home.rank && f.away.rank) p.push(`${CUPS.has(f.lg) ? 'בליגה המקומית: ' : ''}${hn} במקום ${f.home.rank} מתוך ${f.home.nTeams || ''}${f.home.ppg != null ? ' (בממוצע ' + num(f.home.ppg) + ' נקודות למשחק)' : ''}, ${an} במקום ${f.away.rank}${f.away.ppg != null ? ' (בממוצע ' + num(f.away.ppg) + ' נקודות למשחק)' : ''}.`);
     if (kind === 'clear') p.push(`${favName} פייבוריטית ברורה: ${favHome ? 'בבית, מול' : 'גם בחוץ, מול'} ${favHome ? an : hn}, ולכן אנחנו מצפים שתשלוט במשחק ותקבע את הקצב.`);
     else if (kind === 'slight') p.push(`${favName} עדיפה קצת, אבל זה לא משחק שנגמר מראש: ${favHome ? an : hn} יכולה לקחת נקודות.`);
     else p.push('משחק שקול, בלי פייבוריטית ברורה: כל אחת משלוש התוצאות אפשרית, ובמשחק כזה קשה לסמוך על הימור תוצאה ישיר.');
     if (mw && mw.d >= 0.3) p.push('הסיכוי לתיקו גבוה יחסית, ולכן "לא מפסידה" עדיף מ"מנצחת" כשיש יתרון קטן.');
     const rest = f.ctx && f.ctx.rest; if (rest && rest.h && rest.a) { const x = rest.h.days, y = rest.a.days; p.push(`ימי מנוחה מהמשחק הקודם: ${hn} ${x}, ${an} ${y}${Math.abs(x - y) >= 2 ? ' (פער שעשוי להשפיע על הכוח בסוף המשחק)' : ''}.`); }
     const stk = f.ctx && f.ctx.stakes; if (stk && (stk.h || stk.a)) p.push(`מה על הכף: ${[stk.h && hn + ': ' + (stk.h.text || stk.h), stk.a && an + ': ' + (stk.a.text || stk.a)].filter(Boolean).join(' · ')}.`);
-    if (ch.label && !/^משחק אירופי$/.test(ch.label)) p.push('אופי המשחק: ' + ch.label + '.'); else if (ch.label && CUPS.has(f.lg)) p.push('משחק אירופי: הקבוצות נוטות להיות זהירות יותר, ולפעמים מסובבות שחקנים בין משחקי ליגה.');
+    if (ch.label && !/^משחק אירופי$/.test(ch.label)) p.push('אופי המשחק: ' + ch.label + '.'); else if (ch.label && CUPS.has(f.lg) && !ctx.euro) p.push('משחק אירופי: הקבוצות נוטות להיות זהירות יותר, ולפעמים מסובבות שחקנים בין משחקי ליגה.');
     if (ch.lines) ch.lines.slice(1).forEach(x => { const t = clean(x); if (t && !/^משחק שקול/.test(t) && (CUPS.has(f.lg) || !/אירופה/.test(t))) p.push(t); });
     S.push({ t: '🏟 מסגרת המשחק', p }); }
   // 2. כושר ומצב
@@ -127,7 +127,7 @@ export function buildReport(f, ctx = {}) {
     if ((f.scout && f.scout.lines || []).some(x => /מאמן חדש/.test(x))) risks.push('מאמן חדש: ההיסטוריה פחות אמינה');
     if (!(f.exp && f.exp.g)) risks.push('אין צפי מלא');
     if ((f.home.games || 0) < 8 || (f.away.games || 0) < 8) risks.push('מעט משחקים העונה');
-    if (CUPS.has(f.lg)) risks.push('משחק אירופי: סיבוב שחקנים אפשרי');
+    if (CUPS.has(f.lg) && !(ctx.euro && ctx.euro.tension === 'high')) risks.push('משחק אירופי: סיבוב שחקנים אפשרי');
     if (risks.length) p.push('מה יכול לשבש: ' + risks.join(', ') + '.');
     S.push({ t: '🎯 ההימורים שלנו במשחק', p }); }
   const head = `${hn} – ${an}: ` + predMain;
@@ -139,8 +139,8 @@ export function buildReport(f, ctx = {}) {
       if (FH2 && FA2) { const dm = FH2.mom - FA2.mom;
         if (Math.abs(dm) >= 0.8) p.push((dm > 0 ? hn : an) + ' בעלייה בכושר לעומת תחילת העונה, ו' + (dm > 0 ? an : hn) + ' פחות טובה מבעבר: הכיוון האחרון תומך ב' + (dm > 0 ? hn : an) + '.'); else p.push('הכיוון של שתי הקבוצות בשבועות האחרונים דומה, ואין מגמה חדה שמשנה את התמונה.');
         if (FH2.dom6 != null && FA2.dom6 != null && Math.abs(FH2.dom6 - FA2.dom6) >= 0.08) p.push('במשחקים האחרונים ' + (FH2.dom6 > FA2.dom6 ? hn : an) + ' שלטה יותר במגרש (בעיטות וקרנות מול היריבות), ולא רק בתוצאות.'); } }
-    { const items = (f.news && f.news.items) || [], hi = side => items.filter(i => i.side === side && (i.impact === 'high')).length, a1 = hi('h'), a2 = hi('a');
-      if (a1 + a2) p.push('חיסורים: ' + (a1 ? hn + ' ללא ' + a1 + ' שחקנים משמעותיים' : '') + (a1 && a2 ? ', ' : '') + (a2 ? an + ' ללא ' + a2 + ' שחקנים משמעותיים' : '') + '. ההרכבים ייקבעו כשעה לפני המשחק.'); }
+    { const items = (f.news && f.news.items) || [], hi = side => items.filter(i => i.side === side && (i.impact === 'high')).length, a1 = hi('h'), a2 = hi('a'), miss = n => n === 1 ? 'שחקן משמעותי אחד' : n + ' שחקנים משמעותיים';
+      if (a1 + a2) p.push('חיסורים: ' + (a1 ? hn + ' ללא ' + miss(a1) : '') + (a1 && a2 ? ', ' : '') + (a2 ? an + ' ללא ' + miss(a2) : '') + '. ההרכבים ייקבעו כשעה לפני המשחק.'); }
     const gap = f.home.rank && f.away.rank ? Math.abs(f.home.rank - f.away.rank) : null; if (gap != null && gap >= 8) p.push('פער גדול בטבלה (' + gap + ' מקומות), אבל פער בטבלה לא תמיד מתורגם למשחק עצמו: צריך לבדוק את הכושר האחרון ואת הבית והחוץ, וזה מפורט למטה.');
     p.push(hasPick ? 'ההימורים שבחרנו מפורטים בסוף הדוח.' : 'לא בחרנו במשחק הזה הימור: הסיבה בסוף הדוח.');
     if (ctx.euro && ctx.euro.verdict) p.splice(1, 0, ctx.euro.verdict);

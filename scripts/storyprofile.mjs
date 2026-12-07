@@ -55,7 +55,7 @@ export function fanLines(nm, P) {
   if (P.trail >= 3) o.push(`${nm}: ב-${P.trail} משחקים שבהם פיגרה היא לקחה ${r1(P.trailPts / P.trail)} נקודות למשחק${P.trailPts / P.trail >= 1 ? ' (יודעת לחזור)' : ' (מתקשה לחזור)'}.`);
   if (P.goalsFor >= 5) { const sp = P.cornerFor + P.setFor + P.pensFor; if (sp / P.goalsFor >= 0.35) o.push(`${nm} מסתמכת על כדורים נייחים: ${sp} מתוך ${P.goalsFor} שעריה (קרנות, בעיטות חופשיות ופנדלים).`); if (P.fastFor / P.goalsFor >= 0.25) o.push(`${nm} מסוכנת במתפרצות: ${P.fastFor} מתוך ${P.goalsFor} שעריה הגיעו ממתפרצת.`); }
   if (P.top[0] && P.goalsFor >= 5 && P.top[0][1] / P.goalsFor >= 0.3) o.push(`הכובש המרכזי של ${nm}: ${P.top[0][0]} (${P.top[0][1]} שערים מתוך ${P.goalsFor}). חיסור שלו משנה הרבה.`);
-  if (P.pensAg >= 2) o.push(`${nm} נשפטה ל-${pl(P.pensAg, 'פנדל אחד', P.pensAg + ' פנדלים')} נגדה ב-${N} משחקים.`);
+  if (P.pensAg >= 2) o.push(`${nm} נשפטה ל-${P.pensAg} פנדלים נגדה ב-${N} משחקים.`);
   if (P.red >= 2) o.push(`${nm} הורחקה ${P.red} פעמים ב-${N} משחקים: משמעת בעייתית.`);
   if (P.fsMin != null && (P.fsMin <= 56 || P.fsMin >= 68)) o.push(`${P.fsMin <= 56 ? 'המאמן של ' + nm + ' מחליף מוקדם (חילוף ראשון בדקה ' + P.fsMin + ' בממוצע): נוטה לשנות את המשחק מהר' : 'המאמן של ' + nm + ' מחכה עם החילופים (חילוף ראשון בדקה ' + P.fsMin + ' בממוצע)'}.`);
   return o;
