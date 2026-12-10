@@ -505,6 +505,13 @@ async function avail365(id) {
   return { h: side(g.homeCompetitor), a: side(g.awayCompetitor) };
 }
 const nickOf = n => String(n || '').toLowerCase();
+// האם ידיעת פציעה (שם קבוצה של RotoWire) שייכת לקבוצה. NBA: לפי הכינוי (המילה האחרונה), כי דמיון שמות מערבב בין Los Angeles Lakers ל-Clippers
+export function newsTeam(lg, team, name) {
+  const t = nickOf(team).trim(), n = nickOf(name).trim();
+  if (!t || !n) return false;
+  if (lg === 'nba') return t.split(/\s+/).pop() === n.split(/\s+/).pop();
+  return dice(team, name) >= 0.7 || n.includes(t);
+}
 function rwGame(rw, g) {
   const lg = g.comp === 103 ? 'nba' : 'euro', list = (rw && rw[lg] && rw[lg].games) || [];
   let best = null;
@@ -534,7 +541,7 @@ async function bbAvail(g, rw, byName, logs) {
   } catch { /* */ }
   const news = (rw && rw[lg] && rw[lg].news) || [];
   for (const n of news) { // חדשות פציעה ציבוריות של RotoWire (לשחקן שלא מופיע בהרכבים)
-    const sd = dice(n.team, g.hn) >= 0.7 || nickOf(g.hn).includes(nickOf(n.team)) ? 'h' : dice(n.team, g.an) >= 0.7 || nickOf(g.an).includes(nickOf(n.team)) ? 'a' : null;
+    const sd = newsTeam(lg, n.team, g.hn) ? 'h' : newsTeam(lg, n.team, g.an) ? 'a' : null;
     const k = normName(n.name);
     if (sd && ['out', 'doubtful'].includes(n.status) && !per[sd].has(k) && !(rg && listed[sd].has(k))) put(sd, { name: n.name, status: n.status, reason: n.injury, src: 'RotoWire' });
   }
