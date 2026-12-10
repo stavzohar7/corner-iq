@@ -42,6 +42,7 @@ export function buildResolver(teamsById) {
     if (cache.has(name)) return cache.get(name);
     const n = norm(name);
     let hit = byNorm.get(n) || byNorm.get(ALIAS_N[n] || '') || null;
+    if (!hit && /\bescaldes\b/.test(n)) { cache.set(name, null); return null; }   // Inter Club d'Escaldes (אנדורה) אינה אינטר מילאן
     if (!hit && n) {
       const tk = new Set(n.split(' '));
       const cand = entries.filter(e => e.tok.size && (subset(e.tok, tk) || subset(tk, e.tok)) && Math.min(e.tok.size, tk.size) >= 1 && (e.tok.size > 1 || tk.size > 1 || e.n === n));
