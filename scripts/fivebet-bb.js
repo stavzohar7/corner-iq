@@ -1,9 +1,13 @@
 // קוד לדפדפן (sport.fivebet.vip) לקריאת קווי כדורסל: סך נקודות, סך קבוצה מארחת/אורחת והנדיקאפ. מדביקים ב-javascript_tool.
 // NBA: https://sport.fivebet.vip/SportsBook/Upcoming?championshipId=998&championship=NBA   (קבוצה 1 = האורחת)
 // יורוליג: https://sport.fivebet.vip/SportsBook/Upcoming?championshipId=1379&championship=Euroleague   (קבוצה 1 = המארחת)
-// בעמוד הליגה כל משחק מסומן ב-"+NNNN" (שורה בלי ילדים). לחיצה עליו פותחת את המשחק (כ-5 שניות), history.back() חוזר לרשימה.
-// קריאה אחת של javascript_tool נחתכת אחרי 45 שניות: 2 עד 3 משחקים בקריאה. התוצאות נצברות ב-localStorage.__BB (מפתח = ה-+NNNN).
-// בסוף: window.__bbExport({ '+2440': 4812439, ... }) מחזיר JSON מקוצר (מזהה משחק שלנו → קווים) שכותבים ל-data/cache/siteodds/bb-DATE.json
+// בעמוד הליגה כל משחק מסומן ב-"+NNNN" (מספר השווקים, לא מזהה: הוא יכול לחזור בכמה משחקים). לכן פותחים לפי אינדקס השורה.
+// window.__bbList() בעמוד הליגה מחזיר [{i, key, mk, h, a, date, time, r:[Win1,Win2]}] (h=קבוצה 1, a=קבוצה 2).
+// await window.__bbRead([0,1], true) קורא לפי אינדקסים (first=true כשכבר בעמוד הרשימה). 1 עד 2 משחקים בקריאה (javascript_tool נחתך אחרי 45 שניות).
+// משחק נשמר רק אם: ה-game= בכתובת וכותרת העמוד מכילים את שתי הקבוצות, יחסי Result בטווח 7% מהרשימה, הנתונים שונים מהמשחק הקודם ויציבים 3 שניות.
+// אחרת מוחזר 'timeout' (עם הסיבה) ולא נשמר כלום, כי האפליקציה משאירה את המשחק הקודם על המסך בזמן שהחדש נטען.
+// התוצאות נצברות ב-localStorage.__BB (מפתח = "DD.MM|קבוצה 1|קבוצה 2"). אם שומרים את הקוד בדפדפן: localStorage.__code_bb (לא __code, הוא של הכדורגל).
+// בסוף: window.__bbExport({ '11.12|Detroit Pistons|Philadelphia 76ers': 4812439, ... }) מחזיר JSON מקוצר (מזהה משחק שלנו → קווים) שכותבים ל-data/cache/siteodds/bb-DATE.json
 window.__blocks = () => { const t = document.body.innerText; const i = t.indexOf('\nMain\n'); const j = t.indexOf('LIVE INFO'); return t.slice(i, j).split('\nÙ\nÃ\n'); };
 window.__bb = () => {
   const bl = window.__blocks(), num = s => parseFloat(String(s).replace(/[^\d.\-+]/g, '')), D = {}, map = { 'Total': 'tot', 'Total team 1': 't1', 'Total team 2': 't2', 'Handicap': 'hc' };
@@ -18,13 +22,47 @@ window.__bb = () => {
   const r = bl.find(b => b.startsWith('Result\n')); if (r) out.r = r.split('\n').filter(x => /^[\d.]+$/.test(x)).map(Number);
   return out;
 };
-window.__rowSel = () => [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && /^\+\d{3,4}$/.test((e.innerText || '').trim()));
-window.__back = async () => { history.back(); for (let w = 0; w < 20; w++) { await new Promise(r => setTimeout(r, 1000)); if (window.__rowSel().length) return 'ok'; } return 'timeout'; };
-window.__open = async id => { const el = window.__rowSel().find(e => (e.innerText || '').trim() === id); if (!el) return 'norow'; el.click(); for (let w = 0; w < 20; w++) { await new Promise(r => setTimeout(r, 1000)); if (window.__blocks().length > 50) return 'ok'; } return 'timeout'; };
-// קורא משחקים לפי רשימת מזהים ("+2440"). מהקריאה הראשונה לעמוד הרשימה: first=true (בלי history.back לפני הפתיחה)
-window.__bbReadOld = async (ids, first) => { const F = JSON.parse(localStorage.__BB || '{}'), res = []; for (let n = 0; n < ids.length; n++) { if (!(first && n === 0)) await window.__back(); const o = await window.__open(ids[n]); if (o === 'ok') { F[ids[n]] = window.__bb(); localStorage.__BB = JSON.stringify(F); } res.push([ids[n], o]); } return res; };
+window.__rowSel = () => [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && /^\+\d{3,5}$/.test((e.innerText || '').trim()));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const onList = () => /\/Upcoming$/i.test(location.pathname);
+window.__bbList = () => { if (!onList()) return []; const t = document.body.innerText, out = [], re = /\n([^\n]+)\n([^\n]+)\n#\d+\n(\d\d\.\d\d)\n(\d{1,2}:\d\d)\n(?:[^\n+][^\n]*\n)?(\+\d+)(?:\nWin1\n([\d.]+)\nWin2\n([\d.]+))?/g; let m;
+  while ((m = re.exec(t))) { const h = m[1].trim(), a = m[2].trim(); out.push({ i: out.length, key: m[3] + '|' + h + '|' + a, mk: m[5], h, a, date: m[3], time: m[4], r: m[6] ? [+m[6], +m[7]] : null }); } return out; };
+// האלמנט הלחיץ של שורה i: עוברים על השורות לפי הסדר ומתאימים כל אחת ל-"+NNNN" הבא עם אותו טקסט
+const rowEl = (list, i) => { const els = window.__rowSel(); let p = 0; for (const row of list) { while (p < els.length && els[p].innerText.trim() !== row.mk) p++; if (p >= els.length) return null; if (row.i === i) return els[p]; p++; } return null; };
+window.__back = async () => { const url = window.__bbListUrl; if (!onList()) history.back();
+  for (let w = 0; w < 20; w++) { await wait(1000); if (window.__bbList().length) return 'ok';
+    if (w === 4 && url) { history.pushState({}, '', url); window.dispatchEvent(new PopStateEvent('popstate', { state: {} })); } }
+  return 'timeout'; };
+const slugKey = x => String(x || '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+// פותחת את משחק מספר i ומחזירה { status:'ok', key, data } רק כשהעמוד באמת שלו, אחרת { status:'timeout', reason }
+window.__open = async i => {
+  const list = window.__bbList(), row = list[i]; if (!row) return { status: 'norow' };
+  if (!row.r) return { status: 'timeout', key: row.key, reason: 'אין יחסי Result ברשימה' };
+  const el = rowEl(list, i); if (!el) return { status: 'norow', key: row.key };
+  window.__bbListUrl = location.pathname + location.search; el.click();
+  let reason = 'לא נפתח', sig = null, since = 0; const t0 = Date.now();
+  while (Date.now() - t0 < 25000) {
+    await wait(500);
+    const slug = slugKey(decodeURIComponent((location.href.match(/game=([^&]+)/) || [])[1] || ''));
+    const text = document.body.innerText, main = text.indexOf('\nMain\n'), head = main < 0 ? '' : text.slice(Math.max(0, main - 5000), main);   // באנרים של Bet Builder מרחיקים את שמות הקבוצות מהתפריט
+    const bl = window.__blocks(), d = bl.length > 15 ? window.__bb() : null;
+    reason = onList() || !slug.includes(slugKey(row.h)) || !slug.includes(slugKey(row.a)) ? 'הכתובת לא של המשחק'
+      : !head.includes('\n' + row.h + '\n' + row.a + '\n') ? 'כותרת העמוד של משחק אחר'
+      : !d || !(d.hc && d.hc.length) || !(d.tot && d.tot.length) ? 'השווקים עוד לא נטענו'
+      : !d.r || d.r.length < 2 || row.r.some((o, k) => Math.abs(d.r[k] / o - 1) > 0.07) ? 'יחסי Result לא תואמים לרשימה'
+      : window.__bbLast && window.__bbLast.key !== row.key && window.__bbLast.sig === JSON.stringify(d) ? 'אותם נתונים כמו המשחק הקודם' : null;
+    if (reason) { sig = null; continue; }
+    const now = JSON.stringify(d);
+    if (now !== sig) { sig = now; since = Date.now(); } else if (Date.now() - since >= 3000) { window.__bbLast = { key: row.key, sig }; return { status: 'ok', key: row.key, data: d, still: () => slugKey(decodeURIComponent((location.href.match(/game=([^&]+)/) || [])[1] || '')) === slug }; }
+    reason = 'הנתונים לא יציבים';
+  }
+  return { status: 'timeout', key: row.key, reason };
+};
 const trim = (arr, w) => { if (!arr || !arr.length) return arr; let best = arr[0]; for (const r of arr) if (Math.abs(r[1] - r[2]) < Math.abs(best[1] - best[2])) best = r; return arr.filter(r => Math.abs(r[0] - best[0]) <= w); };
-window.__bbExport = map => { const F = JSON.parse(localStorage.__BB || '{}'); return JSON.stringify({ games: Object.keys(map).filter(k => F[k]).map(k => ({ id: map[k], ladders: { hc: trim(F[k].hc, 8), tot: trim(F[k].tot, 14), t1: trim(F[k].t1, 7), t2: trim(F[k].t2, 7), r: F[k].r }, ext: F[k].ext || null })) }); };
+window.__bbExport = map => { const F = JSON.parse(localStorage.__BB || '{}');
+  // מפתח "+NNNN" מתקבל רק אם בדיוק משחק אחד עם התווית הזו נקרא בשלוש השעות האחרונות
+  const find = k => { if (!k.startsWith('+')) return F[k]; const m = Object.values(F).filter(g => g.mk === k && Date.now() - g.ts < 3 * 3600e3); return m.length === 1 ? m[0] : null; };
+  return JSON.stringify({ games: Object.keys(map).map(k => [map[k], find(k)]).filter(x => x[1]).map(([id, g]) => ({ id, ladders: { hc: trim(g.hc, 8), tot: trim(g.tot, 14), t1: trim(g.t1, 7), t2: trim(g.t2, 7), r: g.r }, ext: g.ext || null })) }); };
 
 // ===== הרחבה: רבעים, מחציות, סטטיסטיקות קבוצה (שלשות, ריבאונדים, אסיסטים) ושחקנים =====
 const nx = x => parseFloat(String(x).replace(/[^\d.\-+]/g, ''));
@@ -54,4 +92,19 @@ window.__bbExt = async () => {
     if (Object.keys(pl).length) ext.pl = pl; }
   await window.__clickTab('Main'); return ext; };
 
-window.__bbRead = async (ids, first) => { const F = JSON.parse(localStorage.__BB || '{}'), res = []; for (let n = 0; n < ids.length; n++) { if (!(first && n === 0)) await window.__back(); const o = await window.__open(ids[n]); if (o === 'ok') { F[ids[n]] = window.__bb(); try { F[ids[n]].ext = await window.__bbExt(); } catch (e) { F[ids[n]].ext = null; } localStorage.__BB = JSON.stringify(F); } res.push([ids[n], o]); } return res; };
+window.__bbRead = async (rows, first) => {   // rows = אינדקסים מ-__bbList(), או תוויות "+NNNN" רק כשהתווית מופיעה בשורה אחת
+  const res = [], idx = [...rows];
+  for (let n = 0; n < idx.length; n++) {
+    if (!(first && n === 0) && await window.__back() !== 'ok') { res.push([idx[n], 'timeout', 'לא חזרנו לרשימה']); break; }
+    const list = window.__bbList(), want = idx[n];
+    if (typeof want === 'string') { const m = list.filter(r => r.mk === want); if (m.length !== 1) { res.push([want, m.length ? 'ambiguous' : 'norow']); continue; } idx[n] = m[0].i; }
+    const F = JSON.parse(localStorage.__BB || '{}'), row = list[idx[n]];
+    if (row) { delete F[row.key]; localStorage.__BB = JSON.stringify(F); }   // קריאה ישנה של אותו משחק לא תיוצא אם הקריאה הזו נכשלת
+    const o = await window.__open(idx[n]);
+    if (o.status !== 'ok') { res.push([idx[n], o.status, o.key, o.reason]); continue; }
+    const g = o.data; try { g.ext = await window.__bbExt(); } catch (e) { g.ext = null; }
+    if (!o.still()) { res.push([idx[n], 'timeout', o.key, 'העמוד התחלף באמצע הקריאה']); continue; }
+    g.mk = row.mk; g.ts = Date.now(); F[o.key] = g; localStorage.__BB = JSON.stringify(F); res.push([idx[n], 'ok', o.key]);
+  }
+  return res;
+};
