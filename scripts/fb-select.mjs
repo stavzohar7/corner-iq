@@ -194,7 +194,7 @@ const spec = { date, strong: {}, second: {}, win: [], fixed: [] }, seen = new Se
 // טפסים חזקים: 3 משחקים. בכל משחק נבחר ההימור החזק ביותר, מכל סוג (תוצאה, שערים, קרנות, בעיטות, צירופים).
 // הימור שני באותו משחק נוסף רק אם הוא גם חזק (רף גבוה יותר), מסוג שונה (לא שני הימורי תוצאה, ולא שני הימורים על אותו מדד), לא סותר את הראשון, ושניהם יחד עדיין סבירים.
 // אם אין הימור שני חזק, המשחק נשאר עם הימור אחד, ובמשחק אחר אפשר שיהיו שניים.
-const CAP_WIN = 6, CAP_LEAGUE = 4, CAP_HIGH = 1, MAX_EXPO = 2;
+const CAP_WIN = 4, CAP_LEAGUE = 3, CAP_HIGH = 1, MAX_EXPO = 2;
 const PAIR_MIN = 0.6, PAIR_JOINT_MIN = 0.36;
 const grpOf = c => c.key.split('|')[1], resFam = c => ['dc', '1x2', 'combo'].includes(grpOf(c));
 const famKey = c => resFam(c) ? 'res' : c.stat + '|' + grpOf(c);
@@ -374,7 +374,7 @@ for (const H of [{ min: 8, max: 5, label: 'יחס גבוה · כל משחקי ה
   const bump = w => gids(w).forEach(g => expo.set(g, (expo.get(g) || 0) + 1)), fits = w => gids(w).every(g => (expo.get(g) || 0) < MAX_EXPO);
   // משחק לא מופיע ביותר מ-2 טפסים (30.11: ביום עם 9 משחקים הופיעו 8 טפסים, והמשחקים חזרו שוב ושוב). סדר עדיפות: חזק, שני, מפעלים, שעות, ליגה, יחס גבוה
   [...(spec.strong.f ? [{ legs: spec.strong.f }] : []), ...(spec.second.f ? [{ legs: spec.second.f }] : []), ...spec.fixed.filter(isCup)].forEach(bump);
-  const nGames = new Set([...matched].filter(m => m.f.ts * 1000 > Date.now()).map(m => String(m.f.id))).size, budget = Math.max(4, Math.ceil(nGames * 0.6));   // תקרה לכמות הטפסים לפי מספר המשחקים
+  const nGames = new Set([...matched].filter(m => m.f.ts * 1000 > Date.now()).map(m => String(m.f.id))).size, budget = Math.max(4, Math.ceil(nGames * 0.45));   // תקרה לכמות הטפסים לפי מספר המשחקים
   let count = (spec.strong.f ? 1 : 0) + (spec.second.f ? 1 : 0) + spec.fixed.filter(isCup).length;
   const take = (L, cap) => { let n = 0; const kept = []; for (const w of L.slice().sort((x, y) => pj(y) - pj(x))) { if (n >= cap) { dropped.push(w); continue; } if (!fits(w) || count >= budget) { dropped.push(w); continue; } bump(w); n++; count++; kept.push(w); } return new Set(kept); };
   const keepWin = take(spec.win, CAP_WIN), keepLg = take(spec.fixed.filter(x => x.kind === 'league' && !isCup(x)), CAP_LEAGUE), keepHi = take(spec.fixed.filter(x => /^יחס גבוה/.test(x.label)), CAP_HIGH);

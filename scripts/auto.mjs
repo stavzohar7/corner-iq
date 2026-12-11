@@ -34,6 +34,7 @@ const publish = why => { const r = spawnSync(process.execPath, ['scripts/publish
 // ימים שעברו עם משחקים שנגמרו ועוד בלי תוצאה (למשל משחקי ערב שנגמרו אחרי העדכון האחרון של אותו יום): מרעננים גם אותם, אחרת הם נשארים "ממתינים" לתמיד
 const pastPending = [1, 2, 3].map(n => ilDate(Date.now() - n * 86400e3)).filter(d => { try { const day = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'days', d + '.json'), 'utf8')); return fs.existsSync(path.join(ROOT, 'data', 'cache', 'inputs-' + d + '.json')) && (day.fixtures || []).some(x => !x.result && x.ts * 1000 < Date.now() - 150 * 60e3); } catch { return false; } });
 runDay(today); for (const d of pastPending) runDay(d);
+try { spawnSync(process.execPath, ['scripts/league-profiles.mjs'], { cwd: ROOT, encoding: 'utf8', timeout: 60e3, windowsHide: true }); } catch (e) { note('פרופילי ליגות נכשלו: ' + e.message); }   // לפני הדוחות: סעיף "המשחק מול הליגה" קורא ממנו
 try { const { runReports } = await import('./report.mjs'); runReports([today], { log: note }); } catch (e) { note('דוחות משחק נכשלו: ' + e.message); }
 publish('תוצאות היום');
 for (const date of ahead) runDay(date);

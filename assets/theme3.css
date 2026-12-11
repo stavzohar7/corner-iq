@@ -119,3 +119,13 @@ h3.secTitle { font-size: 17px; margin: 18px 2px 8px; }
 .anF .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; } .anF .chip { flex: none; min-height: 34px; padding: 4px 12px; font-size: 13px; }
 .anBar { width: 110px; height: 8px; border-radius: 99px; background: rgba(255,111,111,.35); overflow: hidden; } .anBar i { display: block; height: 100%; background: var(--good); }
 .nightB { padding: 12px 14px; margin: 0 0 12px; border-color: rgba(99,102,241,.5); background: linear-gradient(90deg, rgba(99,102,241,.14), var(--surface-1)); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; } .nightB .btn { margin-inline-start: auto; }
+
+/* דוח משחק קליל (11.12) */
+.reportCard .repList{margin:6px 0 10px;padding:0 18px 0 0;line-height:1.7}
+.reportCard .repList li{margin:3px 0}
+.reportCard .repMore{margin-top:10px;border-top:1px solid rgba(128,128,128,.25)}
+.reportCard .repSec{border-bottom:1px solid rgba(128,128,128,.2);padding:2px 0}
+.reportCard .repSec>summary{cursor:pointer;font-weight:600;padding:9px 2px;list-style:none}
+.reportCard .repSec>summary::after{content:"▾";float:left;opacity:.6}
+.reportCard .repSec[open]>summary::after{content:"▴"}
+.reportCard .repSec>summary::-webkit-details-marker{display:none}

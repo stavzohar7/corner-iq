@@ -713,7 +713,11 @@ function ourBetsCard(f) {
   return '<div class="card ourBets"><h4>🎯 ההימורים שלנו במשחק</h4>' + R.map(r => { const rr = recRes(r, f);
     return '<div class="ob' + (rr ? ' fin-' + rr : '') + '"><div class="obTop"><span class="score ' + scoreCls(r.sc) + '">' + r.sc + '</span><b class="obLbl">' + (rr ? RIC[rr] + ' ' : '') + esc(r.label) + '</b><span class="oddsTag">fivebet <bdi dir="ltr">' + r.odds.toFixed(2) + '</bdi></span></div>' + (r.why ? '<p class="obWhy">' + esc(cl(r.why)) + '</p>' : '') + '</div>'; }).join('') + '</div>';
 }
-function repCard(f) { return f.report && f.report.sections ? '<div class="card reportCard"><h4>📑 דוח מלא על המשחק</h4><p class="repHead"><b>' + esc(f.report.head) + '</b></p>' + f.report.sections.map(sc => '<h5>' + esc(sc.t) + '</h5>' + sc.p.map(p => '<p>' + esc(cleanTxt(p)) + '</p>').join('')).join('') + '</div>' : ''; }
+// דוח משחק קליל (11.12): בקצרה למעלה (כותרת + השורה התחתונה, משפטים קצרים ברשימה), והפירוט בכל סעיף נפתח בלחיצה. פסקה ארוכה מתפצלת למשפטים.
+function repBullets(p) { const t = cleanTxt(p), parts = t.length > 200 ? t.split(/(?<=[.!?])\s+(?=[^\s])/).filter(x => x.trim()) : [t]; return parts.length > 1 ? '<ul class="repList">' + parts.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p>' + esc(t) + '</p>'; }
+function repHtml(f) { const R = f.report; if (!R || !R.sections) return ''; const S = R.sections, top = S.find(x => /השורה התחתונה/.test(x.t)), rest = S.filter(x => x !== top);
+  return '<div class="card reportCard"><h4>📑 בקצרה על המשחק</h4><p class="repHead"><b>' + esc(R.head) + '</b></p>' + (top ? top.p.filter((p, i) => !(i === 0 && R.head && R.head.includes(cleanTxt(p).slice(0, 25)))).map(repBullets).join('') : '') + '<div class="repMore">' + rest.map(sc => '<details class="repSec"><summary>' + esc(sc.t) + '</summary>' + sc.p.map(repBullets).join('') + '</details>').join('') + '</div></div>'; }
+function repCard(f) { return f.report && f.report.sections ? repHtml(f) : ''; }
 function renderMatch(i) {
   const f = state.day.fixtures[i], lg = leagueOf(f.lg), ch = f.character || {};
   let html = '<div class="mbar"><button class="btn" onclick="goTab(state.tab)">← חזרה</button><span class="muted">' + esc(lg.he) + (heRound(f.round) ? ' · ' + heRound(f.round) : '') + '</span></div>' +
@@ -736,7 +740,7 @@ function renderMatch(i) {
   }
   html += ourBetsCard(f);
   const picks = f.picks.map(k => f.markets[k]), exStart = html.length;
-  if (f.report && f.report.sections) html += '<div class="card reportCard"><h4>📑 דוח מלא על המשחק</h4><p class="repHead"><b>' + esc(f.report.head) + '</b></p>' + f.report.sections.map(sc => '<h5>' + esc(sc.t) + '</h5>' + sc.p.map(p => '<p>' + esc(cleanTxt(p)) + '</p>').join('')).join('') + '</div>';
+  if (f.report && f.report.sections) html += repHtml(f);
   if (f.expert) html += '<div class="card expertCard"><h4>🧠 הדעה שלנו על המשחק' + (f.expert.head ? ' — ' + esc(f.expert.head) : '') + '</h4>' + f.expert.take.map(p => cleanTxt(p)).filter(Boolean).map(p => '<p>' + esc(p) + '</p>').join('') + '<p class="muted" style="margin:8px 0 0;font-size:12px">נכתב אחרי קריאה של כל משחקי העונה של שתי הקבוצות: בית וחוץ, מול גדולות וקטנות ומול קבוצות שמתבצרות.</p></div>';
   html += f.story && f.story.length ? '<div class="card storyCard"><h4>📖 איך המשחק הזה נראה</h4>' + f.story.map(p => cleanTxt(p)).filter(Boolean).map(p => '<p>' + esc(p) + '</p>').join('') + '</div>' + (!f.expert && f.opinion && f.opinion.length ? '<div class="card opinionCard"><h4>🧠 המחשבה שלנו</h4>' + f.opinion.map(p => cleanTxt(p)).filter(Boolean).map(p => '<p>' + esc(p) + '</p>').join('') + '</div>' : '') : '<div class="card"><h4>🔎 מי נגד מי</h4><ul class="notes"><li>' + matchupLine(f, 'h') + '</li><li>' + matchupLine(f, 'a') + '</li></ul></div>';
   const exEnd = html.length;

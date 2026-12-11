@@ -43,6 +43,20 @@ export function buildReport(f, ctx = {}) {
     if (ch.label && !/^משחק אירופי$/.test(ch.label)) p.push('אופי המשחק: ' + ch.label + '.'); else if (ch.label && CUPS.has(f.lg) && !ctx.euro) p.push('משחק אירופי: הקבוצות נוטות להיות זהירות יותר, ולפעמים מסובבות שחקנים בין משחקי ליגה.');
     if (ch.lines) ch.lines.slice(1).forEach(x => { const t = clean(x); if (t && !/^משחק שקול/.test(t) && (CUPS.has(f.lg) || !/אירופה/.test(t)) && !(ctx.euro && /מסובבות/.test(t))) p.push(t); });
     S.push({ t: '🏟 מסגרת המשחק', p }); }
+  // 1b. המשחק מול הליגה: המשחק הזה מול משחק רגיל באותה ליגה (מפרופיל הליגה שנבנה מהמשחקים שנגמרו), ומי מהקבוצות מושכת את המשחק לכיוון
+  { const LP = (readJson(path.join(ROOT, 'data', 'knowledge', 'league-profiles.json'), {}).leagues || []).find(l => l.lg === f.lg), p = [];
+    if (LP && LP.n >= 60 && E.g && E.c) {
+      const tl = (v, base, d, hi, lo) => v >= base + d ? hi : v <= base - d ? lo : null, gT = E.g.total, cT = E.c.total, sT = E.sh && E.sh.total;
+      const g = tl(gT, LP.goals, 0.45, 'פתוח יותר מהרגיל', 'סגור יותר מהרגיל'), c = tl(cT, LP.corners, 1.2, 'עם יותר קרנות מהרגיל', 'עם פחות קרנות מהרגיל'), sh = sT && LP.shots ? tl(sT, LP.shots, 3.5, 'עם הרבה בעיטות', 'עם מעט בעיטות') : null;
+      p.push(`במשחק רגיל ב${lgName || 'ליגה הזאת'} (${LP.n} משחקים שנגמרו) יש בממוצע ${num(LP.goals)} שערים, ${num(LP.corners)} קרנות${LP.shots ? ' ו-' + num(LP.shots) + ' בעיטות' : ''} למשחק. הצפי שלנו למשחק הזה: ${num(gT)} שערים, ${num(cT)} קרנות${sT ? ' ו-' + num(sT) + ' בעיטות' : ''}.`);
+      const bits = [g, c, sh].filter(Boolean); if (bits.length) p.push('לכן אנחנו רואים כאן משחק ' + bits.join(', ') + ': ההבדל בא מהשילוב בין הקבוצות ולא מהליגה לבד.'); else p.push('המשחק צפוי להיראות כמו משחק רגיל בליגה: הליגה והקבוצות מצביעות לאותו כיוון, ולכן אין סיבה לחפש כאן הימור חריג.');
+      // מי מושכת: ההתקפה של הקבוצה מול הממוצע של הליגה לצד
+      const pull = (nm, v, base, what) => v != null && base ? (v >= base * 1.25 ? nm + ' מושכת למעלה ' + what : v <= base * 0.75 ? nm + ' מושכת למטה ' + what : null) : null;
+      const pl = [pull(hn, E.g.h, LP.home, 'את השערים (צפי ' + num(E.g.h) + ' לעומת ' + num(LP.home) + ' בממוצע של בית בליגה)'), pull(an, E.g.a, LP.away, 'את השערים (צפי ' + num(E.g.a) + ' לעומת ' + num(LP.away) + ' בממוצע של חוץ בליגה)'), pull(hn, E.c.h, LP.cH, 'את הקרנות (צפי ' + num(E.c.h) + ' לעומת ' + num(LP.cH) + ')'), pull(an, E.c.a, LP.cA, 'את הקרנות (צפי ' + num(E.c.a) + ' לעומת ' + num(LP.cA) + ')')].filter(Boolean);
+      if (pl.length) p.push(pl.join('. ') + '.');
+      if (LP.hw != null && mw) { const hHome = LP.hw - LP.aw; if (kind === 'clear' && favHome && hHome <= 0.05) p.push('שימו לב: בליגה הזאת יתרון הבית חלש (ניצחונות בית כמעט כמו ניצחונות חוץ), ולכן גם פייבוריטית בבית צריכה להיזהר מהימור מנצחת לבדו.'); else if (kind === 'clear' && !favHome && hHome >= 0.15) p.push('בליגה הזאת יתרון הבית חזק, ולכן העדיפות של האורחת צריכה להיות ברורה באמת כדי שנסמוך עליה בחוץ.'); }
+    }
+    S.push({ t: '🧬 המשחק מול הליגה', p }); }
   // 2. כושר ומצב
   { const p = [], teamLine = (nm, T, R, isHome) => {
       if (!T.form && !(T.all && T.all.n)) return `${nm}: אין לנו נתוני משחקים של הקבוצה (היא לא משחקת בליגה שבמעקב), ולכן אי אפשר לנתח כושר, בית וחוץ. הערכה כללית בלבד: לפי רמת הליגה שלה והדירוג.`;
