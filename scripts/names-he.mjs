@@ -9,9 +9,9 @@ const Q2 = 'appTypeId=5&langId=2&timezoneName=Asia/Jerusalem&userCountryId=6';
 const file = root => path.join(root, 'data', 'names-he.json');
 
 // התאמות ידניות בין שמות football-data לבין מזהי 365Scores, לקבוצות שהמתאם האוטומטי לא מזהה
-export const MANUAL_FD = { 'SP1:La Coruna': 148, 'SP1:Ath Bilbao': 144, 'F1:Paris SG': 480, 'B1:St Truiden': 1185, 'B1:RAAL La Louviere': 21273, 'G1:Levadeiakos': 1034 };
+export const MANUAL_FD = { 'SP1:La Coruna': 148, 'SP1:Ath Bilbao': 144, 'F1:Paris SG': 480, 'B1:St Truiden': 1185, 'B1:RAAL La Louviere': 21273, 'G1:Levadeiakos': 1034, 'I1:Inter': 224, 'F1:Lille': 478 };   // 18.12: ההתאמה האוטומטית חיברה Inter ל-Inter Turku ו-Lille ל-Lillestrom
 export function loadNames(root) {
-  try { const j = JSON.parse(fs.readFileSync(file(root), 'utf8')); return { teams: j.teams || {}, players: j.players || {}, fd: { ...MANUAL_FD, ...(j.fd || {}) } }; } catch { return { teams: {}, players: {}, fd: { ...MANUAL_FD } }; }
+  try { const j = JSON.parse(fs.readFileSync(file(root), 'utf8')); return { teams: j.teams || {}, players: j.players || {}, fd: { ...(j.fd || {}), ...MANUAL_FD } }; } catch { return { teams: {}, players: {}, fd: { ...MANUAL_FD } }; }
 }
 export function saveNames(root, store) { fs.mkdirSync(path.dirname(file(root)), { recursive: true }); fs.writeFileSync(file(root), JSON.stringify(store)); }
 
