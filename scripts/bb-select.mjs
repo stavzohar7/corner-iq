@@ -55,7 +55,9 @@ for (const G of site.games) {
   const add = (key, label, odds, pm, ps, kind, logic, block, dStyle, tier) => {
     if (!(odds >= 1.2) || pm == null || block) return;
     if (tier === 'prop') pm = 0.7 * pm + 0.3 * ps;   // שווקים חדשים שעוד לא נבדקו מול תוצאות: נותנים משקל גדול יותר ליחס של האתר
-    const pbRaw = 0.35 * pm + 0.65 * ps + calFix(key) + (dStyle || 0), pb = Math.min(0.95, Math.max(0.05, Math.min(ps + 0.1, Math.max(ps - 0.15, pbRaw))));   // השוק מקבל את רוב המשקל והסיכוי לא עולה מעל המחיר ביותר מ-0.10 (בדיקה בכדורגל הראתה ביטחון יתר של המודל)
+    // 25.12: ב-157 הימורי כדורסל שנסגרו פגעו 67% (כמו המחיר) כשהציון שלנו אמר 76%, ופער המודל מהמחיר לא ניבא כלום. לכן המודל מקבל משקל קטן ותקרה של 0.03 מעל המחיר
+    const wm = process.env.BB_OLD_BLEND ? 0.35 : 0.15, up = process.env.BB_OLD_BLEND ? 0.1 : 0.03;
+    const pbRaw = wm * pm + (1 - wm) * ps + calFix(key) + (dStyle || 0), pb = Math.min(0.95, Math.max(0.05, Math.min(ps + up, Math.max(ps - 0.15, pbRaw))));   // השוק מקבל את רוב המשקל והסיכוי לא עולה מעל המחיר ביותר מ-0.10 (בדיקה בכדורגל הראתה ביטחון יתר של המודל)
     cands.push({ game, key, label: `${label} (${name})`, odds, pm: +pm.toFixed(3), ps: +ps.toFixed(3), pb: +pb.toFixed(3), gap: +Math.abs(pm - ps).toFixed(3), ev: +(pb * odds - 1).toFixed(3), kind, tier: tier || null, why: whyOf(g, tier === 'prop' ? 'prop' : key.split('|')[0], avLine, logic) });
   };
   // סך נקודות: רק "מתחת", ורק כשהקו גבוה מהצפי. נבדק מול הממוצע בפועל של שתי הקבוצות: הקו חייב להיות גבוה ממנו ב-4 נקודות לפחות
