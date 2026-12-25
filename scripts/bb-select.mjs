@@ -124,10 +124,10 @@ function pickBB(T, exclGames) {
 // יחס כולל לפחות 3 (יעד 4-5): מוסיפים משחקים חזקים נוספים עד שמגיעים, ואם עדיין לא מגיעים לא מציגים טופס
 const prodO = os => os.reduce((p, o) => p * o.legs.reduce((q, c) => q * c.odds, 1), 1);
 // בוחרים את צירוף המשחקים שממקסם את הסיכוי שהטופס כולו יעבור, בתנאי שהיחס הכולל לפחות 3 (לכל משחק: הימור בודד או שילוב)
-function bandBB(opts, min = 3, minTot = 3, maxN = 5) {
+function bandBB(opts, minTot = 3, maxN = 4) {   // כל טופס לפחות 3 הימורים, ועדיף בדיוק 3 ביחס קרוב ל-3
   const top = opts.slice(0, 9); let best = null;
   const rec = (i, pick, tot, lp) => {
-    if (i === top.length) { if (pick.length >= Math.min(min, 2) && tot >= minTot && (!best || lp > best.lp)) best = { lp, pick: pick.slice() }; return; }
+    if (i === top.length) { const n = pick.reduce((t, o) => t + o.legs.length, 0), sc = lp - Math.log(tot) - 0.3 * (n - 3); if (n >= 3 && tot >= minTot && (!best || sc > best.sc)) best = { sc, pick: pick.slice() }; return; }
     rec(i + 1, pick, tot, lp);
     if (pick.length < maxN) { const o = top[i], variants = o.alt ? [o, o.alt] : [o]; for (const v of variants) { pick.push(v); rec(i + 1, pick, tot * v.legs.reduce((q, c) => q * c.odds, 1), lp + Math.log(v.pj)); pick.pop(); } }
   };
@@ -138,17 +138,11 @@ function bandBB(opts, min = 3, minTot = 3, maxN = 5) {
 }
 for (const sp of ['n', 'e']) {
   const T = pool.filter(c => bySport(c) === sp);
-  const A = bandBB(pickBB(T, new Set()), sp === 'e' ? 1 : 3);
+  const A = bandBB(pickBB(T, new Set()));
   if (A.length >= 1) {
     spec.strong[sp] = A.flatMap(o => o.legs).map(c => leg(c, sp));
-    if (sp !== 'e') { const used = new Set(A.map(o => o.id)), B = bandBB(pickBB(T, used)); if (B.length >= 3) spec.second[sp] = B.flatMap(o => o.legs).map(c => leg(c, sp)); }
+    if (sp !== 'e') { const used = new Set(A.map(o => o.id)), B = bandBB(pickBB(T, used)); if (B.length) spec.second[sp] = B.flatMap(o => o.legs).map(c => leg(c, sp)); }
   }
-}
-// טפסי יחס גבוה (בלי תקרה): הימורים שלא נכנסו לטפסים הקודמים, משחקים רבים יותר. רק כשיש לפחות 4 משחקים
-for (const sp of ['n', 'e']) {
-  const mk2 = k => k.split('|').slice(0, 2).join('|'), used = new Set([...(spec.strong[sp] || []), ...(spec.second[sp] || [])].map(l => l.id + '|' + mk2(l.key)));   // אותו משחק ואותו כיוון (גם בקו אחר) לא חוזר בטופס נוסף
-  const T = pool.filter(c => bySport(c) === sp && !used.has(c.game.id + '|' + mk2(c.key))); if (new Set(T.map(c => c.game.id)).size < 4) continue;
-  const H = bandBB(pickBB(T, new Set()), 4, 8, 6); if (H.length >= 4) spec.fixed.push({ label: 'יחס גבוה · ' + (sp === 'n' ? 'NBA' : 'יורוליג'), legs: H.flatMap(o => o.legs).map(c => leg(c, sp)) });
 }
 fs.writeFileSync(path.join(ROOT, 'data', 'cache', `bb-spec-${date}.json`), JSON.stringify(spec, null, 1));
 console.log(`מועמדים: ${cands.length}, עוברים: ${pool.length}`);

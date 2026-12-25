@@ -261,7 +261,7 @@ const typePref = c => { const ch = c.f.character, mw = ch && ch.mw; if (!mw || c
   return 1; };
 for (const c of cands) c.rank += 0.1 * Math.log(typePref(c));   // גם סדר ההימורים בתוך משחק לפי אופי המשחק
 const PREF = c => (c.corner ? 0.35 : (['sh', 'sot'].includes(c.stat) ? 1.25 : ['res', 'dc-1x', 'dc-x2', 'dc-12'].includes(c.cat) || c.key.split('|')[1] === '1x2' || c.key.split('|')[1] === 'dc' ? 1.2 : 1.05)) * typePref(c);   // 6.12 (משתמש): מעט קרנות; יותר שערים, מנצחת/לא מפסידה ובעיטות (בעיטות ובעיטות למסגרת: של שתי הקבוצות יחד ושל כל אחת לבד)
-const BAND_MIN = 3, BAND_MAX = 5.3, BAND_MID = 4.4;
+const BAND_MIN = 3, BAND_MAX = 5.3, BAND_MID = 4.4, MIN_LEGS = 3;   // 25.12: כל טופס לפחות 3 הימורים, ויחס כמה שיותר קרוב ל-3
 function gameOptions(pool, min) {
   const byGame = new Map();
   for (const c of pool.filter(c => c.pb >= (c.key.split('|')[1] === '1x2' ? min - 0.06 : min) && c.pb * c.odds - 1 >= (globalThis.__EVFLOOR != null ? globalThis.__EVFLOOR : globalThis.__EVLOW ? -0.2 : EV_MIN) - (c.stat === 'sh' || c.stat === 'sot' ? 0.025 : 0))) (byGame.get(gid(c)) || byGame.set(gid(c), []).get(gid(c))).push(c);
@@ -292,7 +292,7 @@ function bandPick0(pool, avoidGames = new Set(), maxGames = 4, minG = 2) {
     const G = gameOptions(pool, min); if (G.length < minG) continue;
     let best = null;
     const rec = (i, pick, tot, n) => {
-      if (i === G.length) { if (n >= minG && tot >= (globalThis.__BMIN || BAND_MIN)) { const sc = pick.reduce((s, o) => s + Math.log(o.pw || o.pj), 0) - 0.06 * pick.reduce((t, q) => t + q.legs.length, 0) + (globalThis.__COVER || 0) * n; if (!best || sc > best.sc) best = { sc, pick: pick.slice(), tot }; } return; }
+      if (i === G.length) { if (n >= minG && pick.reduce((t, q) => t + q.legs.length, 0) >= MIN_LEGS && tot >= (globalThis.__BMIN || BAND_MIN)) { const sc = pick.reduce((s, o) => s + Math.log(o.pw || o.pj), 0) - Math.log(tot) - 0.06 * pick.reduce((t, q) => t + q.legs.length, 0) + (globalThis.__COVER || 0) * n; if (!best || sc > best.sc) best = { sc, pick: pick.slice(), tot }; } return; }
       rec(i + 1, pick, tot, n);
       if (n < maxGames) for (const o of G[i].ch) { if (!globalThis.__BMIN && pick.reduce((t, q) => t + q.legs.length, 0) + o.legs.length > (globalThis.__MAXLEGS || 99)) continue; if (pick.reduce((t, q) => t + q.legs.filter(l => l.corner).length, 0) + o.legs.filter(l => l.corner).length > (globalThis.__CCAP || 99)) continue; const fam = o.legs.map(riskFam).filter(Boolean), cnt = {}; for (const q of pick) for (const l of q.legs) { const r = riskFam(l); if (r) cnt[r] = (cnt[r] || 0) + 1; }
         if (fam.some(x => (cnt[x] || 0) + fam.filter(y => y === x).length > 1)) continue;   // לא יותר מהימור אחד מאותה משפחה מתואמת בטופס (למשל מעל קרנות)
@@ -363,13 +363,7 @@ for (const lg of [...new Set(matched.map(m => lgGroup(Number(m.f.lg))))]) {
   const lgs = [...new Set(L.map(c => Number(c.f.lg)))], has383 = matched.some(m => Number(m.f.lg) === 383), has382 = matched.some(m => Number(m.f.lg) === 382), info = LEAGUES.find(l => l.id === lg);
   const name = lg === 382 && has383 && has382 ? 'ליגת העל והליגה הלאומית' : lg === 382 && has383 && !has382 ? 'ליגת העל' : (info ? info.he : 'ליגה ' + lg);
   spec.fixed.push({ kind: 'league', label: name + ' · כל משחקי היום', legs: L.map(toLeg) }); }
-// טפסי יחס גבוה (בלי תקרה ליחס): משחקים רבים יותר, כל הימור מהסוגים הטובים והסבירים ביותר שנשארו. הסיכוי שלהם נמוך מטבעו, ולכן רק שניים ביום
-for (const H of [{ min: 8, max: 5, label: 'יחס גבוה · כל משחקי היום' }, { min: 16, max: 7, label: 'יחס גבוה (2) · כל משחקי היום' }]) {
-  const pool = cands.filter(c => notUsed(c) && !(cupDay && CUP_LG.has(Number(c.f.lg))) && c.f.ts * 1000 > Date.now()); if (new Set(pool.map(gid)).size < 4) continue;
-  const avoid = new Set(spec.fixed.filter(x => /^יחס גבוה/.test(x.label)).flatMap(x => x.legs.map(l => String(l.id))));
-  globalThis.__BMIN = H.min; globalThis.__CAPS = [1, 2]; let L = []; try { L = bandPick(pool, avoid, H.max, 3); } finally { globalThis.__BMIN = 0; globalThis.__CAPS = null; }
-  if (L.length && !seen.has(sigOf(L))) { spec.fixed.push({ label: H.label, legs: L.map(toLeg) }); seen.add(sigOf(L)); markUsed(L); } }
-// פחות טפסים, טובים יותר (29.11): מאזן הטפסים ירד כי בנינו יותר מדי טפסים בינוניים. כל טופס הוא הימור עם יתרון שלילי לבית, ולכן כל טופס מיותר מגדיל את ההפסד.
+// טפסי יחס גבוה הופסקו ב-25.12 לבקשת המשתמש (כמעט תמיד נופלים)
 // משאירים את הטפסים הסבירים ביותר: עד 4 טפסי שעות, עד 3 טפסי ליגה, וטופס יחס גבוה אחד. החזק, השני, טפסי המפעלים האירופיים והקבועים של שבת נשארים תמיד.
 { const pj = w => w.legs.reduce((p, l) => p * (l.p > 0 ? l.p : 0.6), 1), dropped = [], expo = new Map(), gids = w => [...new Set(w.legs.map(l => String(l.id)))];
   const isCup = x => /משחקי \d{1,2}:\d{2}/.test(x.label || '') || /שבת/.test(x.label || '');   // טפסי מפעלים אירופיים והקבועים של שבת: לא נוגעים
